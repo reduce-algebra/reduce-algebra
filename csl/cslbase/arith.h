@@ -176,7 +176,7 @@ extern LispObject lisp_ifix(LispObject a, LispObject b,
 // discarded to leave a proper value for it.
 
 inline double round_to_short(double a)
-{   if (!isfinite(a)) return a;
+{   if (!std::isfinite(a)) return a;
     uint64_t w = bit_cast<uint64_t>(a);
     uint64_t lo = w & 0x00000001'ffffffff;
     w -= lo;
@@ -241,7 +241,7 @@ inline bool floating_edge_case(double r)
 #define fixnum_minusp(a) (static_cast<intptr_t>(a) < 0)
 
 #define bignum_minusp(a) \
-    (static_cast<int32_t>(bignum_digits(a)[((bignum_length(a)-CELL)/4)-1])<0)
+    (static_cast<int32_t>(old_bignum_digits(a)[((bignum_length(a)-CELL)/4)-1])<0)
 
 inline double value_of_immediate_float(LispObject a)
 {   uint32_t aa;
@@ -695,7 +695,7 @@ stgclass type name(LispObject a1)                                   \
     case TAG_NUMBERS:                                               \
         switch (type_of_header(numhdr(a1)))                         \
         {                                                           \
-        case TYPE_BIGNUM:                                           \
+        case TYPE_OLD_BIGNUM:                                           \
             return name##_b(a1);                                    \
         case TYPE_RATNUM:                                           \
             return name##_r(a1);                                    \
@@ -738,7 +738,7 @@ stgclass type name(LispObject a1, LispObject a2)                    \
     case TAG_NUMBERS:                                               \
         switch (type_of_header(numhdr(a2)))                         \
         {                                                           \
-        case TYPE_BIGNUM:                                           \
+        case TYPE_OLD_BIGNUM:                                           \
             return name##_b(a1, a2);                                \
         case TYPE_RATNUM:                                           \
             return name##_r(a1, a2);                                \
@@ -795,7 +795,7 @@ stgclass type name(LispObject a1, LispObject a2)                    \
     case TAG_NUMBERS:                                               \
         switch (type_of_header(numhdr(a1)))                         \
         {                                                           \
-        case TYPE_BIGNUM:                                           \
+        case TYPE_OLD_BIGNUM:                                           \
             return name##_b(a1, a2);                                \
         case TYPE_RATNUM:                                           \
             return name##_r(a1, a2);                                \

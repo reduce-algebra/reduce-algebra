@@ -237,7 +237,7 @@ const char *decodeObject(LispObject a)
     case TYPE_STREAM:
         std::snprintf(r, sizeof(r), "STREAM length %" PRIu64, (uint64_t)length_of_header(a));
         return r;
-    case TYPE_BIGNUM:
+    case TYPE_OLD_BIGNUM:
         std::snprintf(r, sizeof(r), "BIGNUM length %" PRIu64, (uint64_t)length_of_header(a));
         return r;
     case TYPE_NEW_BIGNUM:

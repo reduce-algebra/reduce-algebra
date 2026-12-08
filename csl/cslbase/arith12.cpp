@@ -336,7 +336,7 @@ LispObject Lset_small_modulus(LispObject env, LispObject a)
     if (a==nil) return old;
     else if (!is_fixnum(a))
     {   if (!is_numbers(a) ||
-            !is_bignum(a) ||
+            !is_old_bignum(a) ||
             minusp(a))
             return aerror("set-small-modulus", a);
         modulus_is_large = true;

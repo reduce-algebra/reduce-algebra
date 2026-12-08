@@ -5,7 +5,7 @@
 # Usage:
 #   scripts/testall.sh [options] [systems-to-test] [[a few package names]]
 # Options:             --noregressions --nopackages --install --keep
-#                      --just-time --skip-missing-rlg --no-timeout
+#                      --just-time --skip-missing-rlg --no-timeout --nosmall
 # Systems-to-test:     --csl --bootstrapreduce
 #                      --csl=XXX --bootstrapreduce=XXX
 #                      --jlisp jlispboot
@@ -17,6 +17,7 @@
 #
 # --noregressions: Arrange that the large number of small regressions tests
 #    are not run.
+# --nosmall: if a test runs in under 0.5 sec do not compare seppeds.
 # --nopackages: Do not test any packages; run only the large number of
 #    small regressions tests.
 # --install: Install test in the main tree after they are generated.
@@ -58,6 +59,7 @@ here=`dirname "$here"`
 # do need to scan the argument list and collect them
 
 noregressions="no"
+nosmall="no"
 nopackages="no"
 just_time="no"
 args_for_test1=""
@@ -75,6 +77,11 @@ do
     ;;
   --noregressions)
     noregressions="yes"
+    shift
+    ;;
+  --nosmall)
+    nosmall="yes"
+    args_for_test1="$1 $args_for_test1"
     shift
     ;;
   --nopackages)

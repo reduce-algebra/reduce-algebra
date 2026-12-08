@@ -1219,7 +1219,7 @@ bool eql_fn(LispObject a, LispObject b)
         else if (type_of_header(h) == TYPE_NEW_BIGNUM)
             return Eqn::op(bignum_intval(a), bignum_intval(b));
 #else // ARITHLIB
-        else if (type_of_header(h) == TYPE_BIGNUM)
+        else if (type_of_header(h) == TYPE_OLD_BIGNUM)
         {   intptr_t hh = (intptr_t)length_of_header(h) - TAG_NUMBERS;
 // Should use memcmp!
             while (hh > (intptr_t)(CELL - TAG_NUMBERS))
@@ -1429,7 +1429,7 @@ bool cl_equal_fn(LispObject a, LispObject b)
                             {   Header h = numhdr(ca);
                                 if (h != numhdr(cb)) return false;
 #ifndef ARITHLIB
-                                else if (type_of_header(h) == TYPE_BIGNUM)
+                                else if (type_of_header(h) == TYPE_OLD_BIGNUM)
                                 {   intptr_t hh = (intptr_t)length_of_header(h) - TAG_NUMBERS;
                                     while (hh > (intptr_t)(CELL - TAG_NUMBERS))
                                     {   hh -= 4;
@@ -1489,7 +1489,7 @@ bool cl_equal_fn(LispObject a, LispObject b)
                 {   Header h = numhdr(a);
                     if (h != numhdr(b)) return false;
 #ifndef ARITHLIB
-                    if (type_of_header(h) == TYPE_BIGNUM)
+                    if (type_of_header(h) == TYPE_OLD_BIGNUM)
                     {   intptr_t hh = (intptr_t)length_of_header(h) - TAG_NUMBERS;
                         while (hh > (intptr_t)(CELL - TAG_NUMBERS))
                         {   hh -= 4;
@@ -1724,7 +1724,7 @@ bool equal_fn(LispObject a, LispObject b)
                             {   Header h = numhdr(ca);
                                 if (h != numhdr(cb)) return false;
 #ifndef ARITHLIB
-                                if (type_of_header(h) == TYPE_BIGNUM)
+                                if (type_of_header(h) == TYPE_OLD_BIGNUM)
                                 {   intptr_t hh = (intptr_t)length_of_header(h) - TAG_NUMBERS;
                                     while (hh > (intptr_t)(CELL - TAG_NUMBERS))
                                     {   hh -= 4;
@@ -1781,7 +1781,7 @@ bool equal_fn(LispObject a, LispObject b)
                 {   Header h = numhdr(a);
                     if (h != numhdr(b)) return false;
 #ifndef ARITHLIB
-                    if (type_of_header(h) == TYPE_BIGNUM)
+                    if (type_of_header(h) == TYPE_OLD_BIGNUM)
                     {   intptr_t hh = (intptr_t)length_of_header(h) - TAG_NUMBERS;
                         while (hh > (intptr_t)(CELL - TAG_NUMBERS))
                         {   hh -= 4;
@@ -1933,7 +1933,7 @@ bool equalp(LispObject a, LispObject b)
                             {   Header h = numhdr(ca);
                                 if (h != numhdr(cb)) return false;
 #ifndef ARITHLIB
-                                else if (type_of_header(h) == TYPE_BIGNUM)
+                                else if (type_of_header(h) == TYPE_OLD_BIGNUM)
                                 {   intptr_t hh = (intptr_t)length_of_header(h) - TAG_NUMBERS;
                                     while (hh > (intptr_t)(CELL - TAG_NUMBERS))
                                     {   hh -= 4;
@@ -1992,7 +1992,7 @@ bool equalp(LispObject a, LispObject b)
                 {   Header h = numhdr(a);
                     if (h != numhdr(b)) return false;
 #ifndef ARITHLIB
-                    else if (type_of_header(h) == TYPE_BIGNUM)
+                    else if (type_of_header(h) == TYPE_OLD_BIGNUM)
                     {   intptr_t hh = (intptr_t)length_of_header(h) - TAG_NUMBERS;
                         while (hh > (intptr_t)(CELL - TAG_NUMBERS))
                         {   hh -= 4;

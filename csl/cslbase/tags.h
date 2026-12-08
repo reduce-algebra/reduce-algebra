@@ -100,6 +100,13 @@ inline constexpr uintptr_t TAG_FIXNUM    =  7; // 28/60-bit integers            
 inline constexpr uintptr_t TAG_XBIT      =  8; // extra bit!                    80
 inline constexpr uintptr_t XTAG_SFLOAT   = 15; // Short float, 28+ bits of data 80
 
+// The following sort of object are the only ones that can contain references
+// to LispObjects. Each of them must have a "barrier" field if I am building
+// for a generational GC experiment.
+//    VECTOR    When vector_header_of_binary() yields false.
+//    SYMBOL
+//    NUMBERS   The RATNUM and COMPLEX_NUM cases 
+
 inline const char* tagName(LispObject p)
 {   static const char* tagNameTable[] =
     {   "CONS",
@@ -185,7 +192,7 @@ typedef struct Symbol_Head_
 //
     LispObject pname;    // A string (always)
     uint32_t countLow;   // for statistics
-    uint32_t countHigh;  // for statistics
+        uint32_t countHigh;  // for statistics
 //
     no_args* function0;      // Executable code always (no arguments)
     one_arg* function1;      // Executable code always (just 1 arg)
@@ -194,6 +201,9 @@ typedef struct Symbol_Head_
     three_args* function3;   // Executable code always (just 3 args)
 //
     fourup_args* function4up;// Executable code always (3 args + list of rest)
+#ifdef EXPERIMENT
+    LispObject barrier;      // Use for a generatiuonal GC.
+#endif // EXPERIMENT
 } Symbol_Head;
 
 // The above is 13 cells long on a 64-bit system or 14 on a 32-bit one,
@@ -214,6 +224,9 @@ inline const size_t Ofunction1   = offsetof(Symbol_Head, function1);
 inline const size_t Ofunction2   = offsetof(Symbol_Head, function2);
 inline const size_t Ofunction3   = offsetof(Symbol_Head, function3);
 inline const size_t Ofunction4up = offsetof(Symbol_Head, function4up);
+#ifdef EXPERIMENT
+inline const size_t Ovbarrier    = offsetof(Symbol_Head, barrier);
+#endif // EXPERIMENT
 
 // The next section (and a few lines at the end of headers.h) have been
 // a bit stressful to set up. So here is an explanation of what is
@@ -698,11 +711,11 @@ inline LispObject &cdr(LispObject p)
 // for gc-check.cpp
 extern uint64_t oldMem(void* addr);
 
-inline LispObject old_car(LispObject p)
+inline LispObject oldmem_car(LispObject p)
 {   return oldMem(reinterpret_cast<LispObject*>(p-TAG_CONS));
 }
 
-inline LispObject old_cdr(LispObject p)
+inline LispObject oldmem_cdr(LispObject p)
 {   return oldMem(reinterpret_cast<LispObject*>(p+CELL-TAG_CONS));
 }
 
@@ -938,7 +951,7 @@ inline Header &vechdr(LispObject v)
     return *reinterpret_cast<Header*>(v - TAG_VECTOR);
 }
 
-inline Header old_vechdr(LispObject v)
+inline Header oldmem_vechdr(LispObject v)
 {   return oldMem(reinterpret_cast<LispObject*>(v-TAG_VECTOR));
 }
 
@@ -1105,7 +1118,7 @@ inline bool is_array_header(Header h)
 //   00:100 0:1 010  indexvec (used to implement huge vectors)
 //   00:101 0:1 010  new style hash table
 //   00:110 0:1 010  new hash table with rehash pending
-//   00:111 0:1 010  index vector for huge bignum *
+//   00:111 0:1 010  index vector for huge bignum (not in use yet!) *
 //   01:000 0:1 010  old style hash table
 //   01:0xx 0:1 010  (spare: 4 codes)
 //   01:111 0:1 010  rational number  *
@@ -1181,7 +1194,7 @@ inline bool is_basic_vector(LispObject v)
 // 4 Mbytes of memory and is an index vector containing a number of lower-
 // level vectors of binary information. That case is not supported yet, and
 // there is a real prospect that I will rearrange storage layout strategies
-// so it never is!
+// so it never is! Or never feel I need it.
 
 // TYPE_FLOAT is used for both double and long floats with the length of the
 // object discriminating.
@@ -1193,7 +1206,7 @@ inline constexpr uintptr_t TYPE_COMPLEX_NUM    = 0x5d<<Tw;
 
 inline constexpr uintptr_t BIGNUM_TYPE_MASK    = 0x5f<<Tw;
 
-inline constexpr uintptr_t TYPE_BIGNUM         = 0x1f<<Tw;
+inline constexpr uintptr_t TYPE_OLD_BIGNUM     = 0x1f<<Tw;
 inline constexpr uintptr_t TYPE_NEW_BIGNUM     = 0x3f<<Tw;
 inline constexpr uintptr_t TYPE_SINGLE_FLOAT   = 0x5f<<Tw;
 inline constexpr uintptr_t TYPE_FLOAT          = 0x7f<<Tw;
@@ -1324,7 +1337,7 @@ inline bool vector_i16(Header h)
 }
 static const unsigned int vi32_tags_mask =
    bitOf(TYPE_VEC32>>(Tw+2)) |
-   bitOf(TYPE_BIGNUM>>(Tw+2));
+   bitOf(TYPE_OLD_BIGNUM>>(Tw+2));
 
 inline bool vector_i32(Header h)
 {   return ((vi32_tags_mask >> ((h >> (Tw+2)) & 0x1f)) & 1) != 0;
@@ -1374,6 +1387,37 @@ inline bool vector_f128(Header h)
 {   return ((f128_tags_mask >> ((h >> (Tw+2)) & 0x1f)) & 1) != 0;
 }
 
+#ifdef EXPERIMENT
+
+inline LispObject& basic_elt(LispObject v, size_t n)
+{
+#ifdef DEBUG
+    size_t limit = length_of_header(*(reinterpret_cast<Header*>(v & ~TAG_BITS)));
+    limit = (limit - sizeof(LispObject))/sizeof(LispObject);
+// on 32-bit platforms I have to pad the array of digits so I end up with
+// and even number of words in all, and that is an even number of digits
+// because of the header word and the barrier one.
+    if (!SIXTY_FOUR_BIT) limit = (limit+1) & ~(size_t)1;
+    my_assert(n < limit, "basic_elt index out of range");
+#endif // DEBUG
+#ifdef DEBUG
+    my_assert(((v-TAG_VECTOR) & 0x7) == 0, "unaligned basic_elt");
+#endif // DEBUG
+    return *reinterpret_cast<LispObject*>
+           (reinterpret_cast<char*>(v) +
+            (2*CELL-TAG_VECTOR) +
+            (n*sizeof(LispObject)));
+}
+
+inline LispObject oldmem_elt(LispObject v, size_t n)
+{   return oldMem(reinterpret_cast<LispObject*>(
+                     reinterpret_cast<char*>(v) +
+                     (CELL-TAG_VECTOR) +
+                     (n*sizeof(LispObject))));
+}
+
+#else // EXPERIMENT
+
 inline LispObject& basic_elt(LispObject v, size_t n)
 {
 #ifdef DEBUG
@@ -1394,12 +1438,14 @@ inline LispObject& basic_elt(LispObject v, size_t n)
             (n*sizeof(LispObject)));
 }
 
-inline LispObject old_elt(LispObject v, size_t n)
+inline LispObject oldmem_elt(LispObject v, size_t n)
 {   return oldMem(reinterpret_cast<LispObject*>(
                      reinterpret_cast<char*>(v) +
                      (CELL-TAG_VECTOR) +
                      (n*sizeof(LispObject))));
 }
+
+#endif // EXPERIMENT
 
 inline bool vector_i8(LispObject n)
 {   if (!is_vector(n)) return false;
@@ -1457,7 +1503,7 @@ inline Header &numhdr(LispObject v)
     return *reinterpret_cast<Header*>(v - TAG_NUMBERS);
 }
 
-inline Header old_numhdr(LispObject v)
+inline Header oldmem_numhdr(LispObject v)
 {   return oldMem(reinterpret_cast<LispObject*>(v-TAG_NUMBERS));
 }
 
@@ -1502,19 +1548,19 @@ inline bool is_complex(LispObject n)
 // This checks for either BIGNUM or NEW_BIGNUM.
 
 inline bool is_either_bignum_header(Header h)
-{   return (h & BIGNUM_TYPE_MASK) == TYPE_BIGNUM;
+{   return (h & BIGNUM_TYPE_MASK) == TYPE_OLD_BIGNUM;
 }
 
-inline bool is_bignum_header(Header h)
-{   return type_of_header(h) == TYPE_BIGNUM;
-}
-
-inline bool is_bignum(LispObject n)
-{   return is_numbers(n) && is_bignum_header(numhdr(n));
+inline bool is_old_bignum_header(Header h)
+{   return type_of_header(h) == TYPE_OLD_BIGNUM;
 }
 
 inline bool is_old_bignum(LispObject n)
-{   return is_numbers(n) && is_bignum_header(old_numhdr(n));
+{   return is_numbers(n) && is_old_bignum_header(numhdr(n));
+}
+
+inline bool is_oldmem_old_bignum(LispObject n)
+{   return is_numbers(n) && is_old_bignum_header(oldmem_numhdr(n));
 }
 
 inline bool is_new_bignum_header(Header h)
@@ -1525,8 +1571,8 @@ inline bool is_new_bignum(LispObject n)
 {   return is_numbers(n) && is_new_bignum_header(numhdr(n));
 }
 
-inline bool is_old_new_bignum(LispObject n)
-{   return is_numbers(n) && is_new_bignum_header(old_numhdr(n));
+inline bool is_oldmem_new_bignum(LispObject n)
+{   return is_numbers(n) && is_new_bignum_header(oldmem_numhdr(n));
 }
 
 inline bool is_string_header(Header h)
@@ -1538,9 +1584,9 @@ inline bool is_simple_string(LispObject n)
     else return is_string_header(vechdr(n));
 }
 
-inline bool is_old_string(LispObject n)
+inline bool is_oldmem_string(LispObject n)
 {   if (!is_vector(n)) return false;
-    else return is_string_header(old_vechdr(n));
+    else return is_string_header(oldmem_vechdr(n));
 }
 
 inline bool is_string(LispObject n)
@@ -1710,8 +1756,8 @@ inline const char* objectType(uintptr_t h)
         return "header of MIXED3";
     case TYPE_STREAM:
         return "header of STREAM";
-    case TYPE_BIGNUM:
-        return "header of BIGNUM";
+    case TYPE_OLD_BIGNUM:
+        return "header of OLD_BIGNUM";
     case TYPE_NEW_BIGNUM:
         return "header of NEW_BIGNUM";
     case TYPE_RATNUM:
@@ -1732,7 +1778,7 @@ inline char& basic_celt(LispObject v, size_t n)
 {   return *(reinterpret_cast<char*>(v) + (CELL-TAG_VECTOR) + n);
 }
 
-inline char old_celt(LispObject v, size_t n)
+inline char oldmem_celt(LispObject v, size_t n)
 {   char* p = reinterpret_cast<char*>(v) + (CELL-TAG_VECTOR) + n;
     return static_cast<char>(oldMem(p) & 0xff);
 }
@@ -1841,7 +1887,7 @@ inline double& basic_delt(LispObject v, size_t n)
 // system means that a normal Lisp vector can only have up to around half
 // a million elements. Using a two-level structure with TYPE_INDEXVEC for
 // the upper one allows vectors to get MUCH MUCH bigger. This scheme
-// builds vectors out of
+// builds vectors out of sub-parts.
 
 inline constexpr size_t LOG2_VECTOR_CHUNK_BYTES = PAGE_BITS-2;
 inline constexpr size_t VECTOR_CHUNK_BYTES =
@@ -1920,6 +1966,10 @@ inline size_t bits_in_bitvector(LispObject v)
 // This is the general one, and it is applicable to any sort of
 // vector with elements of size at least 4 bytes.
 
+//@@@ I will need to allow for the fact that pointer-holding vectors have
+// an extra element for use as a barrier. Here I include the size of that
+// in what I return.
+
 inline size_t bytes_in_vector(LispObject v)
 {   if (is_basic_vector(v)) return length_of_header(vechdr(v)) - CELL;
     size_t n = (length_of_header(vechdr(v))-CELL)/CELL;
@@ -1938,6 +1988,13 @@ inline size_t cells_in_vector(LispObject v)
 // and so issues of 64- vs 32-bit sizing in that context do not arise.
 
 extern LispObject free_vectors[LOG2_VECTOR_CHUNK_BYTES+1];
+
+//@@@ I may need to review discard_vector and potential interaction with
+// the write barrier mechanism. If I do something simple here a discarded
+// vector can still have an attached write barrier. However it will
+// have been re-badged as a padder. If the space is retrieved and re-used
+// the barrier-ness sill still probably be present, only getting cleared
+// at the next GC. I think this is not too bad.
 
 inline void discard_basic_vector(LispObject v)
 {   size_t size = length_of_header(vechdr(v));
@@ -2246,31 +2303,43 @@ inline fourup_args*& qfn4up(LispObject p)
     return reinterpret_cast<Symbol_Head*>(p-TAG_SYMBOL)->function4up;
 }
 
-inline Header old_qheader(LispObject p)
+#ifdef EXPERIMENT
+
+inline LispObject &qbarrier(LispObject p)
+{
+#ifdef DEBUG
+    my_assert(((p-TAG_SYMBOL) & 0x7) == 0, "unaligned qbarrier");
+#endif // DEBUG
+    return reinterpret_cast<Symbol_Head*>(p-TAG_SYMBOL)->barrier;
+}
+
+#endif // EXPERIMENT
+
+inline Header oldmem_qheader(LispObject p)
 {   return oldMem(&(reinterpret_cast<Symbol_Head*>(p-TAG_SYMBOL)->header));
 }
 
-inline LispObject old_qvalue(LispObject p)
+inline LispObject oldmem_qvalue(LispObject p)
 {   return oldMem(&(reinterpret_cast<Symbol_Head*>(p-TAG_SYMBOL)->value));
 }
 
-inline LispObject old_qenv(LispObject p)
+inline LispObject oldmem_qenv(LispObject p)
 {   return oldMem(&(reinterpret_cast<Symbol_Head*>(p-TAG_SYMBOL)->env));
 }
 
-inline LispObject old_qplist(LispObject p)
+inline LispObject oldmem_qplist(LispObject p)
 {   return oldMem(&(reinterpret_cast<Symbol_Head*>(p-TAG_SYMBOL)->plist));
 }
 
-inline LispObject old_qfastgets(LispObject p)
+inline LispObject oldmem_qfastgets(LispObject p)
 {   return oldMem(&(reinterpret_cast<Symbol_Head*>(p-TAG_SYMBOL)->fastgets));
 }
 
-inline LispObject old_qpackage(LispObject p)
+inline LispObject oldmem_qpackage(LispObject p)
 {   return oldMem(&(reinterpret_cast<Symbol_Head*>(p-TAG_SYMBOL)->package));
 }
 
-inline LispObject old_qpname(LispObject p)
+inline LispObject oldmem_qpname(LispObject p)
 {   return oldMem(&(reinterpret_cast<Symbol_Head*>(p-TAG_SYMBOL)->pname));
 }
 
@@ -2381,6 +2450,8 @@ inline LispObject low32(LispObject a)
 {   return static_cast<LispObject>(static_cast<uint32_t>(a));
 }
 
+// This is for what I now characterise as the OLD bignumber scheme.
+
 typedef struct Big_Number_
 {
 // see "arith.h" for a description of bignum formats
@@ -2397,17 +2468,12 @@ inline size_t bignum_length(LispObject b)
 {   return length_of_header(numhdr(b));
 }
 
-inline uint32_t* bignum_digits(LispObject b)
+inline uint32_t* old_bignum_digits(LispObject b)
 {   return reinterpret_cast<uint32_t*>(
                reinterpret_cast<char*>(b)  + (CELL-TAG_NUMBERS));
 }
 
-inline uint32_t* vbignum_digits(LispObject b)
-{   return reinterpret_cast<uint32_t*>(
-               reinterpret_cast<char*>(b)  + (CELL-TAG_NUMBERS));
-}
-
-inline uint32_t& bignum_digit(LispObject b, size_t n)
+inline uint32_t& old_bignum_digit(LispObject b, size_t n)
 {
 #ifdef DEBUG
     size_t limit = length_of_header(*(reinterpret_cast<Header*>(b & ~TAG_BITS)));
@@ -2418,16 +2484,16 @@ inline uint32_t& bignum_digit(LispObject b, size_t n)
     if (!SIXTY_FOUR_BIT) limit |= 1;
     my_assert(n < limit, "bignum_digit out of range");
 #endif // DEBUG
-    return bignum_digits(b)[n];
+    return old_bignum_digits(b)[n];
 }
 
-inline uint32_t old_bignum_digit(LispObject b, size_t n)
+inline uint32_t oldmem_old_bignum_digit(LispObject b, size_t n)
 {   uint32_t* addr = reinterpret_cast<uint32_t*>(
                reinterpret_cast<char*>(b)  + (CELL-TAG_NUMBERS) + 4*n);
-    return oldMem(addr);;
+    return oldMem(addr);
 }
 
-inline int32_t signed_bignum_digit(LispObject b, size_t n)
+inline int32_t signed_old_bignum_digit(LispObject b, size_t n)
 {
 #ifdef DEBUG
     size_t limit = length_of_header(*(reinterpret_cast<Header*>(b & ~TAG_BITS)));
@@ -2438,21 +2504,21 @@ inline int32_t signed_bignum_digit(LispObject b, size_t n)
     if (!SIXTY_FOUR_BIT) limit |= 1;
     my_assert(n < limit, "bignum_digit out of range");
 #endif // DEBUG
-    return static_cast<int32_t>(bignum_digits(b)[n]);
+    return static_cast<int32_t>(old_bignum_digits(b)[n]);
 }
 
 // For work on bignums when I have a 64-bit machine I frequently need the
 // top word of a bignum as a 64-bit (signed) value...
-inline int64_t bignum_digits64(LispObject b, size_t n)
-{   return static_cast<int64_t>(signed_bignum_digit(b, n));
+inline int64_t old_bignum_digits64(LispObject b, size_t n)
+{   return static_cast<int64_t>(signed_old_bignum_digit(b, n));
 }
 
 
-// make_bighdr takes an argument measured in 32-bit units, including space
+// make_old_bighdr takes an argument measured in 32-bit units, including space
 // for the header word. This is the natural space unit used in the tagging
 // scheme so I just need to shift the count to where it has to live.
-inline Header make_bighdr(size_t n)
-{   return TAG_HDR_IMMED+TYPE_BIGNUM+(n<<(Tw+7));
+inline Header make_old_bighdr(size_t n)
+{   return TAG_HDR_IMMED+TYPE_OLD_BIGNUM+(n<<(Tw+7));
 }
 
 // New bignums come in 64-bit units.
@@ -2463,7 +2529,7 @@ inline Header make_new_bighdr(size_t n)
 
 inline uint64_t* new_bignum_digits(LispObject b)
 {   return reinterpret_cast<uint64_t*>(
-               reinterpret_cast<char*>(b)  + (8-TAG_NUMBERS));
+        reinterpret_cast<char*>(b)  + (8-TAG_NUMBERS));
 }
 
 inline uint64_t& new_bignum_digit(LispObject b, size_t n)
@@ -2477,15 +2543,32 @@ inline int64_t signed_new_bignum_digit(LispObject b, size_t n)
 // pack_hdrlength takes a length in 32-bit words (including the size of
 // the header). NOTE VERY WELL that although the other header length packers
 // take a count of items this one takes a length in 32-bit words!
+
 inline uintptr_t pack_hdrlength(size_t n)
 {   return static_cast<intptr_t>(n)<<(Tw+7);
 }
 
-typedef struct Rational_Number_
-{   Header header;
+// I intend to insist that the only time one writes to the two components
+// of a Rational_Number or a Complex_Number will be when it is being
+// created, and that the two values are set up from values that have
+// bee computed before the space for the rational number is allocated. I
+// could enforce that discipline using accessor functions etc but enough of
+// the code here handles data at a low enough level that just making
+// things public is easier. After all the GC will do pointer reversal via
+// the fields so it needs write access there. And much memory management
+// code like to access the header word really simply.
+
+class Rational_Number
+{
+public:
+    Header header;
     LispObject num;
     LispObject den;
-} Rational_Number;
+    Rational_Number(LispObject p, LispObject q)
+    {   num = p;
+        den = q;
+    }
+};
 
 inline LispObject& numerator(LispObject r)
 {   return ((Rational_Number*)(reinterpret_cast<char*>(r)-TAG_NUMBERS))->num;
@@ -2495,11 +2578,18 @@ inline LispObject& denominator(LispObject r)
 {   return ((Rational_Number*)(reinterpret_cast<char*>(r)-TAG_NUMBERS))->den;
 }
 
-typedef struct Complex_Number_
-{   Header header;
+class Complex_Number
+{
+public:
+    Header header;
     LispObject real;
     LispObject imag;
-} Complex_Number;
+    Complex_Number(LispObject r, LispObject i)
+    {   real = r;
+        imag = i;
+    }
+
+};
 
 inline LispObject& real_part(LispObject r)
 {   return ((Complex_Number*)(reinterpret_cast<char*>(r)-TAG_NUMBERS))->real;
@@ -2538,6 +2628,9 @@ inline float& single_float_val(LispObject v)
 //          int64_t ii;
 //      } f;
 //  } Double_Float;
+
+// I want to avoid use of this union and use reinterpret_cast to
+// achieve bit-level access.
 
 typedef union _Double_union
 {   double f;
@@ -2609,6 +2702,8 @@ inline constexpr size_t SIZEOF_LONG_FLOAT = 24;
 inline FLOAT_128* long_float_addr(LispObject v)
 {   return (FLOAT_128*)(reinterpret_cast<char*>(v) + (8-TAG_BOXFLOAT));
 }
+
+// Strict aliasing may have distinct and unhelpful views about what I do here!
 
 inline int32_t& long_float_pad(LispObject v)
 {   return *reinterpret_cast<int32_t*>(

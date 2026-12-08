@@ -158,7 +158,7 @@ static void pack_atom(LispObject a)
                      MPI_COMM_WORLD);
         }
 #else // ARITHLIB
-        if (type_of_header(*h) == TYPE_BIGNUM)
+        if (type_of_header(*h) == TYPE_OLD_BIGNUM)
         {   pack_32bit(*h);
 // Bignums are arrays of 32-bit things; we'll have to pack them
 //   as such to avoid byte-ordering problems.
@@ -271,7 +271,7 @@ static LispObject unpack_atom()
                        1, MPI_DOUBLE, MPI_COMM_WORLD);
             return a;
 
-        case TYPE_BIGNUM:
+        case TYPE_OLD_BIGNUM:
             size = length_of_header(a);
             a = get_basic_vector(TAG_NUMBERS,type_of_header(a),size);
             MPI_Unpack(mpi_pack_buffer,mpi_pack_size,&mpi_pack_position,

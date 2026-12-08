@@ -125,19 +125,19 @@ static LispObject timesib(LispObject a, LispObject b)
     else if (aa == 1) return b;
     else if (aa == -1) return negateb(b);
     lenb = bignum_length(b);
-    {   c = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, lenb);
+    {   c = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, lenb);
     }
     lenb = (lenb-CELL)/4;
     if (aa < 0)
     {   aa = -aa;
         carry = 0x80000000U;
         for (i=0; i<lenb-1; i++)
-        {   carry = ADD32(clear_top_bit(~bignum_digits(b)[i]),
+        {   carry = ADD32(clear_top_bit(~old_bignum_digits(b)[i]),
                           top_bit(carry));
-            bignum_digits(c)[i] = clear_top_bit(carry);
+            old_bignum_digits(c)[i] = clear_top_bit(carry);
         }
 // I do the most significant digit separately.
-        carry = ADD32(~bignum_digits(b)[i], top_bit(carry));
+        carry = ADD32(~old_bignum_digits(b)[i], top_bit(carry));
 // there is a special case needed here - if b started off as a number
 // like 0xc0000000,0,0,0 then negating it would call for extension of
 // the bignum c (this is the usual assymetry in the range of twos-
@@ -147,15 +147,16 @@ static LispObject timesib(LispObject a, LispObject b)
 // multiply a by!  Furthermore the power of two involved is known to
 // be 30 mod 31.
         if (carry == 0x40000000)
-        {   bignum_digits(c)[i] = (aa & 1) << 30;
+        {   old_bignum_digits(c)[i] = (aa & 1) << 30;
             aa = (aa & ~1)/2;
             goto extend_by_one_word;
         }
         if ((carry & 0x40000000) != 0) carry = set_top_bit(carry);
-        bignum_digits(c)[i] = carry;
+        old_bignum_digits(c)[i] = carry;
     }
     else
-    {   for (i=0; i<lenb; i++) bignum_digits(c)[i] = vbignum_digits(b)[i];
+    {   for (i=0; i<lenb; i++)
+            old_bignum_digits(c)[i] = old_bignum_digits(b)[i];
     }
 // Now c is a copy of b (negated if necessary) and I just want to
 // multiply it by the positive value a.  This is the heart of the
@@ -171,9 +172,9 @@ static LispObject timesib(LispObject a, LispObject b)
 // so I do not have to worry about the difference between 31 and 32
 // bit values for aa.
     for (i=0; i<lenb-1; i++)
-        Dmultiply(carry, bignum_digits(c)[i], bignum_digits(c)[i],
+        Dmultiply(carry, old_bignum_digits(c)[i], old_bignum_digits(c)[i],
                   (uint32_t)aa, carry);
-    ms_dig = bignum_digits(c)[i];
+    ms_dig = old_bignum_digits(c)[i];
     Dmultiply(carry, w, clear_top_bit(ms_dig), (uint32_t)aa, carry);
 // After forming the product to (lenb) digits I need to see if there
 // is any overflow. Calculate what the next digit would be, sign
@@ -182,10 +183,10 @@ static LispObject timesib(LispObject a, LispObject b)
     if (((int32_t)ms_dig) < 0) carry -= aa;
     aa = (int32_t)carry;
     if (aa == -1 && (w & 0x40000000) != 0)
-    {   bignum_digits(c)[i] = set_top_bit(w);
+    {   old_bignum_digits(c)[i] = set_top_bit(w);
         return c;
     }
-    bignum_digits(c)[i] = w;
+    old_bignum_digits(c)[i] = w;
     if (aa == 0 && (w & 0x40000000) == 0) return c;
 // drop through to extend the number by a word - note that because I
 // am multiplying by a fixnum it is only possible to have to expand by
@@ -194,17 +195,17 @@ extend_by_one_word:
     if ((SIXTY_FOUR_BIT && ((lenb & 1) != 0)) ||
         (!SIXTY_FOUR_BIT && ((lenb & 1) == 0)))
 // Here there was a padder word that I can expand into.
-    {   bignum_digits(c)[lenb] = aa;
+    {   old_bignum_digits(c)[lenb] = aa;
         numhdr(c) = numhdr(c) + pack_hdrlength(1);
         return c;
     }
 // Need to allocate more space to grow into. I need to grow by just 4 bytes.
-    {   a = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, CELL+4+4*lenb);
+    {   a = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, CELL+4+4*lenb);
     }
     for (i=0; i<lenb; i++)
-        bignum_digits(a)[i] = vbignum_digits(c)[i];
-    bignum_digits(a)[i] = aa;
-    bignum_digits(a)[i+1] = 0;  // the padder word
+        old_bignum_digits(a)[i] = old_bignum_digits(c)[i];
+    old_bignum_digits(a)[i] = aa;
+    old_bignum_digits(a)[i+1] = 0;  // the padder word
     return a;
 }
 
@@ -818,8 +819,8 @@ static LispObject timesbb(LispObject a, LispObject b)
 // bignum. This can not arise on a 64-bit machine because in that case any
 // value that could have aspired to be a 1-word bignum would in fact have
 // ended up as a fixnum.
-    {   int32_t va = (int32_t)bignum_digits(a)[0],
-                    vb = (int32_t)bignum_digits(b)[0], vc;
+    {   int32_t va = (int32_t)old_bignum_digits(a)[0],
+                    vb = (int32_t)old_bignum_digits(b)[0], vc;
         uint32_t vclow;
         if (va < 0)
         {   if (vb < 0) Dmultiply(vc, vclow, -va, -vb, 0);
@@ -848,7 +849,7 @@ static LispObject timesbb(LispObject a, LispObject b)
 // This is a bit of a waste and a cop-out in that with more care I
 // could do the whole long multiplication on the twos complement values,
 // however this makes life simpler there for me!
-    if (((int32_t)bignum_digits(a)[lena-1]) < 0)
+    if (((int32_t)old_bignum_digits(a)[lena-1]) < 0)
     {   sign = -sign;
 // Negating a negative bignum can sometimes mean that it will
 // have to get longer (because of the twos complement assymmetry),
@@ -859,7 +860,7 @@ static LispObject timesbb(LispObject a, LispObject b)
         a = negateb(a);
         lena = (bignum_length(a) - CELL)/4;
     }
-    if (((int32_t)bignum_digits(b)[lenb-1]) < 0)
+    if (((int32_t)old_bignum_digits(b)[lenb-1]) < 0)
     {   sign = -sign;
         // see above comments about negateb
         b = negateb(b);
@@ -894,7 +895,7 @@ static LispObject timesbb(LispObject a, LispObject b)
                 k--;
             }
             lenc = 2*lenc;
-            c = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, CELL+8*lenc);
+            c = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, CELL+8*lenc);
 // If I run using threads then each of the three threads can need some
 // workspace, so I will allocate (rather a lot) more.
             lend = (7*lenc)/2;
@@ -906,7 +907,7 @@ static LispObject timesbb(LispObject a, LispObject b)
             if (multiplication_buffer == nil ||
                 (4*lend+CELL) > length_of_header(numhdr(multiplication_buffer)))
             {   multiplication_buffer =
-                    get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, CELL+4*lend);
+                    get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, CELL+4*lend);
             }
             lenc = 2*lenc;
         }
@@ -915,18 +916,18 @@ static LispObject timesbb(LispObject a, LispObject b)
 // In cases where I will use classical long multiplication there is no
 // need to waste space with extra padding or with the workspace vector d.
             lenc = lena + lenb;
-            c = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, CELL+4*lenc);
+            c = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, CELL+4*lenc);
             if (multiplication_buffer == nil)
             {   multiplication_buffer =
-                    get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, CELL+8*lenc);
+                    get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, CELL+8*lenc);
             }
         }
     }
     d = multiplication_buffer;
-    {   uint32_t *da = (uint32_t *)&bignum_digits(a)[0],
-                 *db = (uint32_t *)&bignum_digits(b)[0],
-                 *dc = (uint32_t *)&bignum_digits(c)[0],
-                 *dd = (uint32_t *)&bignum_digits(d)[0];
+    {   uint32_t *da = (uint32_t *)&old_bignum_digits(a)[0],
+                 *db = (uint32_t *)&old_bignum_digits(b)[0],
+                 *dc = (uint32_t *)&old_bignum_digits(c)[0],
+                 *dd = (uint32_t *)&old_bignum_digits(d)[0];
         long_times(dc, da, db, dd, lena, lenb, lenc);
     }
 // Here the absolute value of the product has been computed properly.
@@ -945,20 +946,20 @@ static LispObject timesbb(LispObject a, LispObject b)
 // all just roughly trims the numbers - fine adjustment follows.
         if ((SIXTY_FOUR_BIT && ((newlenc & 1) != 0)) ||
             (!SIXTY_FOUR_BIT && ((newlenc & 1) == 0)))
-        {   bignum_digits(c)[newlenc] = 0;
+        {   old_bignum_digits(c)[newlenc] = 0;
             if (lenc != newlenc)    // i.e. I padded out somewhat
             {   if (lenc != newlenc+1)
-                    *reinterpret_cast<Header *>(&bignum_digits(c)[newlenc+1]) =
-                        make_bighdr(lenc-newlenc-1);
+                    *reinterpret_cast<Header *>(&old_bignum_digits(c)[newlenc+1]) =
+                        make_old_bighdr(lenc-newlenc-1);
                 lenc = newlenc;
-                numhdr(c) = make_bighdr(lenc+CELL/4);
+                numhdr(c) = make_old_bighdr(lenc+CELL/4);
             }
         }
         else if (lenc != newlenc)    // i.e. I padded out somewhat
-        {   *reinterpret_cast<Header *>(&bignum_digits(c)[newlenc]) =
-                make_bighdr(lenc-newlenc);
+        {   *reinterpret_cast<Header *>(&old_bignum_digits(c)[newlenc]) =
+                make_old_bighdr(lenc-newlenc);
             lenc = newlenc;
-            numhdr(c) = make_bighdr(lenc+CELL/4);
+            numhdr(c) = make_old_bighdr(lenc+CELL/4);
         }
     }
 // Now I am safe against the garbage collector, and the number c has as
@@ -966,41 +967,41 @@ static LispObject timesbb(LispObject a, LispObject b)
     if (sign < 0)
     {   uint32_t carry = 0x80000000U;
         for (i=0; i<lenc-1; i++)
-        {   carry = ADD32(clear_top_bit(~bignum_digits(c)[i]),
+        {   carry = ADD32(clear_top_bit(~old_bignum_digits(c)[i]),
                           top_bit(carry));
-            bignum_digits(c)[i] = clear_top_bit(carry);
+            old_bignum_digits(c)[i] = clear_top_bit(carry);
         }
-        carry = ADD32(~bignum_digits(c)[i], top_bit(carry));
+        carry = ADD32(~old_bignum_digits(c)[i], top_bit(carry));
         if (carry != 0xffffffffU)
-        {   bignum_digits(c)[i] = carry;
+        {   old_bignum_digits(c)[i] = carry;
             return c;   // no truncation needed
         }
-        carry = bignum_digits(c)[i-1];
+        carry = old_bignum_digits(c)[i-1];
         if ((carry & 0x40000000) == 0)
-        {   bignum_digits(c)[i] = 0xffffffffU;
+        {   old_bignum_digits(c)[i] = 0xffffffffU;
             return c;   // no truncation becase of previous digit
         }
-// I need to argue that lenc was at least 2, so bignum_digits(c)[i-2]
+// I need to argue that lenc was at least 2, so old_bignum_digits(c)[i-2]
 // could at worst access the header word of the bignum - but it can never
 // do that because if it were doing so then the bignum product would
 // be about to have a value zero or thereabouts.  One-word bignums are not
 // allowed to have leading zero digits.
         if (carry == 0x7fffffff &&
-            (bignum_digits(c)[i-2] & 0x40000000) != 0) // chop 2
-        {   bignum_digits(c)[i-2] |= ~0x7fffffff;
+            (old_bignum_digits(c)[i-2] & 0x40000000) != 0) // chop 2
+        {   old_bignum_digits(c)[i-2] |= ~0x7fffffff;
 // I common up the code to chop off two words from the number at label "chop2"
             goto chop2;
         }
-        bignum_digits(c)[i-1] |= ~0x7fffffff;
+        old_bignum_digits(c)[i-1] |= ~0x7fffffff;
         // Drop through to truncate by 1 and sometimes that is easy
     }
     else
-    {   uint32_t w = bignum_digits(c)[lenc-1];
+    {   uint32_t w = old_bignum_digits(c)[lenc-1];
         if (w != 0) return c; // no truncation
-        w = bignum_digits(c)[lenc-2];
+        w = old_bignum_digits(c)[lenc-2];
         if ((w & 0x40000000) != 0) return c;
         if (w == 0 &&
-            (bignum_digits(c)[lenc-3] & 0x40000000) == 0) goto chop2;
+            (old_bignum_digits(c)[lenc-3] & 0x40000000) == 0) goto chop2;
         // truncate one word
     }
 // here the data in the bignum is all correct (even in the most significant
@@ -1011,18 +1012,18 @@ static LispObject timesbb(LispObject a, LispObject b)
     numhdr(c) = numhdr(c) - pack_hdrlength(1);
     if ((SIXTY_FOUR_BIT && ((lenc & 1) == 0)) ||
         (!SIXTY_FOUR_BIT && ((lenc & 1) != 0)))
-        bignum_digits(c)[lenc-1] = 0; // tidy up
-    else *reinterpret_cast<Header *>(&bignum_digits(c)[lenc-1]) =
-            make_bighdr(2);
+        old_bignum_digits(c)[lenc-1] = 0; // tidy up
+    else *reinterpret_cast<Header *>(&old_bignum_digits(c)[lenc-1]) =
+            make_old_bighdr(2);
     return c;
 chop2:
 // Trim two words from the number c
     numhdr(c) = numhdr(c) - pack_hdrlength(2);
     lenc -= 2;
-    bignum_digits(c)[lenc] = 0;
+    old_bignum_digits(c)[lenc] = 0;
     if (SIXTY_FOUR_BIT) lenc = (lenc + 1) & ~1;
     else lenc |= 1;
-    *reinterpret_cast<Header *>(&bignum_digits(c)[lenc]) = make_bighdr(2);
+    *reinterpret_cast<Header *>(&old_bignum_digits(c)[lenc]) = make_old_bighdr(2);
     return c;
 }
 
@@ -1168,7 +1169,7 @@ LispObject times2(LispObject a, LispObject b)
                 case TAG_NUMBERS+TAG_XBIT:
                 {   int hb = type_of_header(numhdr(b));
                     switch (hb)
-                    {   case TYPE_BIGNUM:
+                    {   case TYPE_OLD_BIGNUM:
                             return timesib(a, b);
                         case TYPE_RATNUM:
                             return timesir(a, b);
@@ -1197,7 +1198,7 @@ LispObject times2(LispObject a, LispObject b)
                 case TAG_NUMBERS+TAG_XBIT:
                 {   int hb = type_of_header(numhdr(b));
                     switch (hb)
-                    {   case TYPE_BIGNUM:
+                    {   case TYPE_OLD_BIGNUM:
                             return timessb(a, b);
                         case TYPE_RATNUM:
                             return timessr(a, b);
@@ -1217,7 +1218,7 @@ LispObject times2(LispObject a, LispObject b)
         case TAG_NUMBERS+TAG_XBIT:
         {   int ha = type_of_header(numhdr(a));
             switch (ha)
-            {   case TYPE_BIGNUM:
+            {   case TYPE_OLD_BIGNUM:
                     switch (static_cast<int>(b) & XTAG_BITS)
                     {   case TAG_FIXNUM:
                             return timesbi(a, b);
@@ -1227,7 +1228,7 @@ LispObject times2(LispObject a, LispObject b)
                         case TAG_NUMBERS+TAG_XBIT:
                         {   int hb = type_of_header(numhdr(b));
                             switch (hb)
-                            {   case TYPE_BIGNUM:
+                            {   case TYPE_OLD_BIGNUM:
                                     return timesbb(a, b);
                                 case TYPE_RATNUM:
                                     return timesbr(a, b);
@@ -1253,7 +1254,7 @@ LispObject times2(LispObject a, LispObject b)
                         case TAG_NUMBERS+TAG_XBIT:
                         {   int hb = type_of_header(numhdr(b));
                             switch (hb)
-                            {   case TYPE_BIGNUM:
+                            {   case TYPE_OLD_BIGNUM:
                                     return timesrb(a, b);
                                 case TYPE_RATNUM:
                                     return timesrr(a, b);
@@ -1279,7 +1280,7 @@ LispObject times2(LispObject a, LispObject b)
                         case TAG_NUMBERS+TAG_XBIT:
                         {   int hb = type_of_header(numhdr(b));
                             switch (hb)
-                            {   case TYPE_BIGNUM:
+                            {   case TYPE_OLD_BIGNUM:
                                     return timescb(a, b);
                                 case TYPE_RATNUM:
                                     return timescr(a, b);
@@ -1309,7 +1310,7 @@ LispObject times2(LispObject a, LispObject b)
                 case TAG_NUMBERS+TAG_XBIT:
                 {   int hb = type_of_header(numhdr(b));
                     switch (hb)
-                    {   case TYPE_BIGNUM:
+                    {   case TYPE_OLD_BIGNUM:
                             return timesfb(a, b);
                         case TYPE_RATNUM:
                             return timesfr(a, b);

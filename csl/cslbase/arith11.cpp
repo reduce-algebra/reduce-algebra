@@ -185,7 +185,7 @@ LispObject Cremainder(LispObject a, LispObject b)
                 case TAG_NUMBERS+TAG_XBIT:
                 {   int32_t hb = type_of_header(numhdr(b));
                     switch (hb)
-                    {   case TYPE_BIGNUM:
+                    {   case TYPE_OLD_BIGNUM:
 //
 // When I divide a fixnum a by a bignum b the remainder is a except in
 // the case that a = 0xf8000000 and b = 0x08000000 (for 28-bit fixnums)
@@ -196,11 +196,11 @@ LispObject Cremainder(LispObject a, LispObject b)
                             if (a == MOST_NEGATIVE_FIXNUM &&
                                 ((SIXTY_FOUR_BIT &&
                                   bignum_length(b) == CELL+8 &&
-                                  bignum_digits(b)[0] == 0 &&
-                                  bignum_digits(b)[1] == (1<<(59-31))) ||
+                                  old_bignum_digits(b)[0] == 0 &&
+                                  old_bignum_digits(b)[1] == (1<<(59-31))) ||
                                  (!SIXTY_FOUR_BIT &&
                                   bignum_length(b) == CELL+4 &&
-                                  bignum_digits(b)[0] == (1<<27))))
+                                  old_bignum_digits(b)[0] == (1<<27))))
                                 return fixnum_of_int(0);
                             else return a;
                         case TYPE_RATNUM:
@@ -232,7 +232,7 @@ LispObject Cremainder(LispObject a, LispObject b)
                 case TAG_NUMBERS+TAG_XBIT:
                 {   int32_t hb = type_of_header(numhdr(b));
                     switch (hb)
-                    {   case TYPE_BIGNUM:
+                    {   case TYPE_OLD_BIGNUM:
                             return remsb(a, b);
                         case TYPE_RATNUM:
                             return remsr(a, b);
@@ -250,7 +250,7 @@ LispObject Cremainder(LispObject a, LispObject b)
         case TAG_NUMBERS+TAG_XBIT:
         {   int32_t ha = type_of_header(numhdr(a));
             switch (ha)
-            {   case TYPE_BIGNUM:
+            {   case TYPE_OLD_BIGNUM:
                     switch (static_cast<int>(b) & XTAG_BITS)
                     {   case TAG_FIXNUM:
                             return rembi(a, b);
@@ -260,7 +260,7 @@ LispObject Cremainder(LispObject a, LispObject b)
                         case TAG_NUMBERS+TAG_XBIT:
                         {   int32_t hb = type_of_header(numhdr(b));
                             switch (hb)
-                            {   case TYPE_BIGNUM:
+                            {   case TYPE_OLD_BIGNUM:
                                     return rembb(a, b);
                                 case TYPE_RATNUM:
                                     return rembr(a, b);
@@ -284,7 +284,7 @@ LispObject Cremainder(LispObject a, LispObject b)
                         case TAG_NUMBERS+TAG_XBIT:
                         {   int32_t hb = type_of_header(numhdr(b));
                             switch (hb)
-                            {   case TYPE_BIGNUM:
+                            {   case TYPE_OLD_BIGNUM:
                                     return remrb(a, b);
                                 case TYPE_RATNUM:
                                     return remrr(a, b);
@@ -312,7 +312,7 @@ LispObject Cremainder(LispObject a, LispObject b)
                 case TAG_NUMBERS+TAG_XBIT:
                 {   int32_t hb = type_of_header(numhdr(b));
                     switch (hb)
-                    {   case TYPE_BIGNUM:
+                    {   case TYPE_OLD_BIGNUM:
                             return remfb(a, b);
                         case TYPE_RATNUM:
                             return remfr(a, b);
@@ -500,7 +500,7 @@ LispObject modulus(LispObject a, LispObject b)
                 case TAG_NUMBERS+TAG_XBIT:
                 {   int hb = type_of_header(numhdr(b));
                     switch (hb)
-                    {   case TYPE_BIGNUM:
+                    {   case TYPE_OLD_BIGNUM:
                             return modib(a, b);
                         case TYPE_RATNUM:
                             return modir(a, b);
@@ -533,7 +533,7 @@ LispObject modulus(LispObject a, LispObject b)
                 case TAG_NUMBERS+TAG_XBIT:
                 {   int32_t hb = type_of_header(numhdr(b));
                     switch (hb)
-                    {   case TYPE_BIGNUM:
+                    {   case TYPE_OLD_BIGNUM:
                             return modsb(a, b);
                         case TYPE_RATNUM:
                             return modsr(a, b);
@@ -551,7 +551,7 @@ LispObject modulus(LispObject a, LispObject b)
         case TAG_NUMBERS+TAG_XBIT:
         {   int ha = type_of_header(numhdr(a));
             switch (ha)
-            {   case TYPE_BIGNUM:
+            {   case TYPE_OLD_BIGNUM:
                     switch (static_cast<int>(b) & XTAG_BITS)
                     {   case TAG_FIXNUM:
                             return modbi(a, b);
@@ -561,7 +561,7 @@ LispObject modulus(LispObject a, LispObject b)
                         case TAG_NUMBERS+TAG_XBIT:
                         {   int hb = type_of_header(numhdr(b));
                             switch (hb)
-                            {   case TYPE_BIGNUM:
+                            {   case TYPE_OLD_BIGNUM:
                                     return modbb(a, b);
                                 case TYPE_RATNUM:
                                     return modbr(a, b);
@@ -585,7 +585,7 @@ LispObject modulus(LispObject a, LispObject b)
                         case TAG_NUMBERS+TAG_XBIT:
                         {   int hb = type_of_header(numhdr(b));
                             switch (hb)
-                            {   case TYPE_BIGNUM:
+                            {   case TYPE_OLD_BIGNUM:
                                     return modrb(a, b);
                                 case TYPE_RATNUM:
                                     return modrr(a, b);
@@ -613,7 +613,7 @@ LispObject modulus(LispObject a, LispObject b)
                 case TAG_NUMBERS+TAG_XBIT:
                 {   int hb = type_of_header(numhdr(b));
                     switch (hb)
-                    {   case TYPE_BIGNUM:
+                    {   case TYPE_OLD_BIGNUM:
                             return modfb(a, b);
                         case TYPE_RATNUM:
                             return modfr(a, b);
@@ -686,7 +686,7 @@ bool minusp(LispObject a)
         case TAG_NUMBERS+TAG_XBIT:
         {   int ha = type_of_header(numhdr(a));
             switch (ha)
-            {   case TYPE_BIGNUM:
+            {   case TYPE_OLD_BIGNUM:
                     return bignum_minusp(a);
                 case TYPE_RATNUM:
                     return minusp(numerator(a));
@@ -715,10 +715,10 @@ bool plusp(LispObject a)
         case TAG_NUMBERS+TAG_XBIT:
         {   int ha = type_of_header(numhdr(a));
             switch (ha)
-            {   case TYPE_BIGNUM:
+            {   case TYPE_OLD_BIGNUM:
                 {   size_t l = (bignum_length(a)-CELL-4)/4;
 // This is OK because a bignum can never have the value zero
-                    return ((int32_t)bignum_digits(a)[l] >= 0);
+                    return ((int32_t)old_bignum_digits(a)[l] >= 0);
                 }
                 case TYPE_RATNUM:
                     return plusp(numerator(a));
@@ -776,7 +776,7 @@ static bool numeqsb(LispObject a, LispObject b)
         d < -static_cast<double>(MOST_NEGATIVE_FIXVAL)) return false;
     len = (bignum_length(b)-CELL-4)/4;
     if (len == 0)   // One word bignums can be treated specially
-    {   int32_t v = bignum_digits(b)[0];
+    {   int32_t v = old_bignum_digits(b)[0];
         return (d == static_cast<double>(v));
     }
     d1 = std::frexp(d, &x);  // separate exponent from mantissa
@@ -790,17 +790,17 @@ static bool numeqsb(LispObject a, LispObject b)
 //
     x = x / 31;
     if (x < 0 || (size_t)x != len) return false;
-    w = bignum_digits(b)[len];
+    w = old_bignum_digits(b)[len];
     d1 = (d1 - static_cast<double>(w)) * TWO_31;
-    u = bignum_digits(b)[--len];
+    u = old_bignum_digits(b)[--len];
     d1 = (d1 - static_cast<double>(u)) * TWO_31;
     if (len > 0)
-    {   u = bignum_digits(b)[--len];
+    {   u = old_bignum_digits(b)[--len];
         d1 = d1 - static_cast<double>(u);
     }
     if (d1 != 0.0) return false;
     while (len != 0)
-        if (bignum_digits(b)[--len] != 0) return false;
+        if (old_bignum_digits(b)[--len] != 0) return false;
     return true;
 }
 
@@ -829,20 +829,20 @@ static bool numeqsr(LispObject a, LispObject b)
         if (w != (w & (-w))) return false;   // not a power of 2
         dx = 0;
     }
-    else if (is_numbers(db) && is_bignum(db))
+    else if (is_numbers(db) && is_old_bignum(db))
     {   int32_t lenb = (bignum_length(db)-CELL-4)/4;
-        bit = bignum_digits(db)[lenb];
+        bit = old_bignum_digits(db)[lenb];
 //
 // I need to cope with bignums where the leading digits is zero because
 // the 0x80000000 bit of the next word down is 1.  To do this I treat
 // the number as having one fewer digits.
 //
-        if (bit == 0) bit = bignum_digits(db)[--lenb];
+        if (bit == 0) bit = old_bignum_digits(db)[--lenb];
         w = bit;
         if (w != (w & (-w))) return false;   // not a power of 2
         dx = 31*lenb;
         while (--lenb != 0)     // check that the rest of db is zero
-            if (bignum_digits(db)[--lenb] != 0) return false;
+            if (old_bignum_digits(db)[--lenb] != 0) return false;
     }
     else return false; // Odd - what type IS db here?  Maybe error.
     if ((bit & 0xffffU) == 0) dx += 16, bit = bit >> 16;
@@ -864,7 +864,7 @@ static bool numeqsr(LispObject a, LispObject b)
     }
     len = (bignum_length(nb)-CELL-4)/4;
     if (len == 0)   // One word bignums can be treated specially
-    {   int32_t v = bignum_digits(nb)[0];
+    {   int32_t v = old_bignum_digits(nb)[0];
         double d1;
         if (dx > 10000) return false;  // Avoid gross underflow
         d1 = std::ldexp(static_cast<double>(v), static_cast<int>(-dx));
@@ -882,18 +882,18 @@ static bool numeqsr(LispObject a, LispObject b)
 //
     dx = dx / 31;
     if (dx != len) return false;
-    w = bignum_digits(nb)[len];
+    w = old_bignum_digits(nb)[len];
     d1 = (d1 - static_cast<double>(w)) * TWO_31;
-    u = bignum_digits(nb)[--len];
+    u = old_bignum_digits(nb)[--len];
     d1 = (d1 - static_cast<double>(u)) * TWO_31;
     if (len > 0)
-    {   u = bignum_digits(nb)[--len];
+    {   u = old_bignum_digits(nb)[--len];
         d1 = d1 - static_cast<double>(u);
     }
     if (d1 != 0.0) return false;
     while (len != 0)
-        if (bignum_digits(nb)[--len] != 0) return false;
-    return bignum_digits(nb)[0] == 0;
+        if (old_bignum_digits(nb)[--len] != 0) return false;
+    return old_bignum_digits(nb)[0] == 0;
 }
 
 #define numeqsc(a, b) numeqic(a, b)
@@ -909,9 +909,9 @@ static bool numeqbb(LispObject a, LispObject b)
     if (la != (int32_t)bignum_length(b)) return false;
     la = (la-CELL-4)/4;
     while (la != 0)
-        if (bignum_digits(a)[la] != bignum_digits(b)[la]) return false;
+        if (old_bignum_digits(a)[la] != old_bignum_digits(b)[la]) return false;
         else la--;
-    return bignum_digits(a)[0] == bignum_digits(b)[0];
+    return old_bignum_digits(a)[0] == old_bignum_digits(b)[0];
 }
 
 #define numeqbc(a, b) numeqic(a, b)
@@ -988,7 +988,7 @@ bool numeq2(LispObject a, LispObject b)
                 case TAG_NUMBERS+TAG_XBIT:
                 {   int32_t hb = type_of_header(numhdr(b));
                     switch (hb)
-                    {   case TYPE_BIGNUM:
+                    {   case TYPE_OLD_BIGNUM:
                             return false; // fixnum can not be equal to a bignum
                         case TYPE_RATNUM:
                             return false;
@@ -1015,7 +1015,7 @@ bool numeq2(LispObject a, LispObject b)
                 case TAG_NUMBERS+TAG_XBIT:
                 {   int32_t hb = type_of_header(numhdr(b));
                     switch (hb)
-                    {   case TYPE_BIGNUM:
+                    {   case TYPE_OLD_BIGNUM:
                             return numeqsb(a, b);
                         case TYPE_RATNUM:
                             return numeqsr(a, b);
@@ -1035,7 +1035,7 @@ bool numeq2(LispObject a, LispObject b)
         case TAG_NUMBERS+TAG_XBIT:
         {   int32_t ha = type_of_header(numhdr(a));
             switch (ha)
-            {   case TYPE_BIGNUM:
+            {   case TYPE_OLD_BIGNUM:
                     switch (static_cast<int>(b) & XTAG_BITS)
                     {   case TAG_FIXNUM:
                             return 0;
@@ -1045,7 +1045,7 @@ bool numeq2(LispObject a, LispObject b)
                         case TAG_NUMBERS+TAG_XBIT:
                         {   int32_t hb = type_of_header(numhdr(b));
                             switch (hb)
-                            {   case TYPE_BIGNUM:
+                            {   case TYPE_OLD_BIGNUM:
                                     return numeqbb(a, b);
                                 case TYPE_RATNUM:
                                     return 0;
@@ -1071,7 +1071,7 @@ bool numeq2(LispObject a, LispObject b)
                         case TAG_NUMBERS+TAG_XBIT:
                         {   int32_t hb = type_of_header(numhdr(b));
                             switch (hb)
-                            {   case TYPE_BIGNUM:
+                            {   case TYPE_OLD_BIGNUM:
                                     return 0;
                                 case TYPE_RATNUM:
                                     return numeqrr(a, b);
@@ -1097,7 +1097,7 @@ bool numeq2(LispObject a, LispObject b)
                         case TAG_NUMBERS+TAG_XBIT:
                         {   int32_t hb = type_of_header(numhdr(b));
                             switch (hb)
-                            {   case TYPE_BIGNUM:
+                            {   case TYPE_OLD_BIGNUM:
                                     return numeqcb(a, b);
                                 case TYPE_RATNUM:
                                     return numeqcr(a, b);
@@ -1127,7 +1127,7 @@ bool numeq2(LispObject a, LispObject b)
                 case TAG_NUMBERS+TAG_XBIT:
                 {   int32_t hb = type_of_header(numhdr(b));
                     switch (hb)
-                    {   case TYPE_BIGNUM:
+                    {   case TYPE_OLD_BIGNUM:
                             return numeqfb(a, b);
                         case TYPE_RATNUM:
                             return numeqfr(a, b);
@@ -1172,7 +1172,7 @@ bool SL_numeq2(LispObject a, LispObject b)
             ha = type_of_header(numhdr(a));
             if (ha != type_of_header(numhdr(b))) return false;
             switch (ha)
-            {   case TYPE_BIGNUM:
+            {   case TYPE_OLD_BIGNUM:
                     return numeqbb(a, b);
                 case TYPE_RATNUM:
                     return numeqrr(a, b);

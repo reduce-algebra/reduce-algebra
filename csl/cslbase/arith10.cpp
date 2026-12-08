@@ -106,7 +106,7 @@ static LispObject makenum(LispObject a, int32_t n)
         case TAG_NUMBERS:
         {   int32_t ha = type_of_header(numhdr(a));
             switch (ha)
-            {   case TYPE_BIGNUM:
+            {   case TYPE_OLD_BIGNUM:
                 case TYPE_RATNUM:
                     return fixnum_of_int(n);
                 case TYPE_COMPLEX_NUM:
@@ -215,13 +215,13 @@ LispObject Lexpt(LispObject env, LispObject a, LispObject b)
                     else return fixnum_of_int(1);
             }
         }
-        else if (is_numbers(b) && is_bignum(b))
+        else if (is_numbers(b) && is_old_bignum(b))
         {   switch (int_of_fixnum(a))
             {   case 1:  return a;
-                case 0:  nn = bignum_digits(b)[(bignum_length(b)-CELL-4)/4];
+                case 0:  nn = old_bignum_digits(b)[(bignum_length(b)-CELL-4)/4];
                     if (nn <= 0) return aerror("expt", a, b);
                     else return a;
-                case -1: nn = bignum_digits(b)[0];
+                case -1: nn = old_bignum_digits(b)[0];
                     if (nn & 1) return a;
                     else return fixnum_of_int(1);
             }
@@ -236,8 +236,8 @@ LispObject Lexpt(LispObject env, LispObject a, LispObject b)
          imag_part(a) == fixnum_of_int(-1)))
     {   nn = -1;
         if (is_fixnum(b)) nn = int_of_fixnum(b) & 3;
-        else if (is_numbers(b) && is_bignum(b))
-            nn = bignum_digits(b)[0] & 3;
+        else if (is_numbers(b) && is_old_bignum(b))
+            nn = old_bignum_digits(b)[0] & 3;
         switch (nn)
         {   case 0:   return fixnum_of_int(1);
             case 2:   return fixnum_of_int(-1);
@@ -472,7 +472,7 @@ static LispObject Lisqrt(LispObject, LispObject a)
         case TAG_NUMBERS:
         {   int32_t ha = type_of_header(numhdr(a));
             switch (ha)
-            {   case TYPE_BIGNUM:
+            {   case TYPE_OLD_BIGNUM:
                     d = float_of_number(a);
                     break;
                 default:
@@ -509,7 +509,7 @@ LispObject Labsval(LispObject env, LispObject a)
         case TAG_NUMBERS:
         {   int32_t ha = type_of_header(numhdr(a));
             switch (ha)
-            {   case TYPE_BIGNUM:
+            {   case TYPE_OLD_BIGNUM:
                 case TYPE_RATNUM:
                     break;
                 case TYPE_COMPLEX_NUM:
@@ -603,7 +603,7 @@ static LispObject trigfn(unsigned int which_one, LispObject a)
         case TAG_NUMBERS:
         {   int32_t ha = type_of_header(numhdr(a));
             switch (ha)
-            {   case TYPE_BIGNUM:
+            {   case TYPE_OLD_BIGNUM:
                 case TYPE_RATNUM:
                     d = float_of_number(a);
                     break;

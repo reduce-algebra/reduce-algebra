@@ -90,10 +90,10 @@ static LispObject quotib(LispObject a, LispObject b)
 // I do not have a nicer solution to offer.
     if (a == MOST_NEGATIVE_FIXNUM &&
         ((SIXTY_FOUR_BIT && bignum_length(b) == CELL+8 &&
-          bignum_digits(b)[0] == 0 &&
-          bignum_digits(b)[1] == 0x10000000) ||
+          old_bignum_digits(b)[0] == 0 &&
+          old_bignum_digits(b)[1] == 0x10000000) ||
          (!SIXTY_FOUR_BIT && bignum_length(b) == CELL+4 &&
-          bignum_digits(b)[0] == 0x08000000)))
+          old_bignum_digits(b)[0] == 0x08000000)))
     {   mv_2 = fixnum_of_int(0);
         return fixnum_of_int(-1);
     }
@@ -219,7 +219,7 @@ LispObject quotbn(LispObject a, int32_t n)
     size_t lena = (bignum_length(a)-CELL)/4-1, i, lenc, lenx;
     uint32_t carry;
     if (!SIXTY_FOUR_BIT && lena == 0)   // one-word bignum as numerator
-    {   int32_t p = (int32_t)bignum_digits(a)[0];
+    {   int32_t p = (int32_t)old_bignum_digits(a)[0];
         nwork = p % n;
 // C does not define what happens on non-exact division involving
 // negative quantities, so I adjust things here so that the remainder
@@ -234,7 +234,7 @@ LispObject quotbn(LispObject a, int32_t n)
         return make_lisp_integer32(p);
     }
     else if (lena == 1)   // two-word bignum as numerator
-    {   int64_t a0 = ASL(bignum_digits64(a, 1), 31) | bignum_digits(a)[0];
+    {   int64_t a0 = ASL(old_bignum_digits64(a, 1), 31) | old_bignum_digits(a)[0];
         int64_t p = a0 / n;
         nwork = a0 % n;
         if (nwork != 0 &&
@@ -258,9 +258,9 @@ LispObject quotbn(LispObject a, int32_t n)
 // I would rather not allocate memory that I am then going to abandon, so I
 // will write out the 3-word/1-word case here specially.
     if (SIXTY_FOUR_BIT && lena == 2)
-    {   int32_t a2 = bignum_digits(a)[2];
-        int32_t a1 = bignum_digits(a)[1];
-        int32_t a0 = bignum_digits(a)[0];
+    {   int32_t a2 = old_bignum_digits(a)[2];
+        int32_t a1 = old_bignum_digits(a)[1];
+        int32_t a0 = old_bignum_digits(a)[0];
         int64_t hi = ASL((int64_t)a2, 31) | a1;
         int64_t q1 = hi/n;
         int64_t lo = ASL(hi%n, 31) | a0;
@@ -293,7 +293,7 @@ LispObject quotbn(LispObject a, int32_t n)
 // leave a a bignum, although it may change its length.
 // I am (reasonably) happy to allocate new space here for to work in
 // because it will be used as the result that I hand back.
-    if ((int32_t)bignum_digits(a)[lena] < 0) a = negateb(a), sign = 3;
+    if ((int32_t)old_bignum_digits(a)[lena] < 0) a = negateb(a), sign = 3;
     else a = copyb(a), sign = 0;
     if (n < 0)
     {   sign ^= 1;
@@ -306,27 +306,27 @@ LispObject quotbn(LispObject a, int32_t n)
     lena = (bignum_length(a)-CELL)/4;
     carry = 0;
     for (i=lena; i>0; i--)
-        Ddivide(carry, bignum_digits(a)[i-1], carry, bignum_digits(a)[i-1],
+        Ddivide(carry, old_bignum_digits(a)[i-1], carry, old_bignum_digits(a)[i-1],
                 n);
     if ((sign & 2) != 0) nwork = -(int32_t)carry;
     else nwork = carry;
     lena--;
-    while (bignum_digits(a)[lena] == 0) lena--;
-    if ((bignum_digits(a)[lena] & 0x40000000) != 0) lena++;
+    while (old_bignum_digits(a)[lena] == 0) lena--;
+    if ((old_bignum_digits(a)[lena] & 0x40000000) != 0) lena++;
     if ((sign & 1) != 0)            // quotient will be negative
     {   carry = 0xffffffffU;
         for (i=0; i<lena; i++)
-        {   carry = ADD32(clear_top_bit(~bignum_digits(a)[i]),
+        {   carry = ADD32(clear_top_bit(~old_bignum_digits(a)[i]),
                           top_bit(carry));
-            bignum_digits(a)[i] = clear_top_bit(carry);
+            old_bignum_digits(a)[i] = clear_top_bit(carry);
         }
-        carry = ADD32(~bignum_digits(a)[i], top_bit(carry));
-        if (carry == 0xffffffffU && (bignum_digits(a)[i-1] & 0x40000000) != 0)
-        {   bignum_digits(a)[lena] = 0;
+        carry = ADD32(~old_bignum_digits(a)[i], top_bit(carry));
+        if (carry == 0xffffffffU && (old_bignum_digits(a)[i-1] & 0x40000000) != 0)
+        {   old_bignum_digits(a)[lena] = 0;
             lena--;
-            bignum_digits(a)[i-1] |= 0x80000000U;
+            old_bignum_digits(a)[i-1] |= 0x80000000U;
         }
-        else bignum_digits(a)[i] = carry;
+        else old_bignum_digits(a)[i] = carry;
     }
 // I need to free up some space here, I guess
     lenx = (bignum_length(a)-CELL)/4;
@@ -339,9 +339,9 @@ LispObject quotbn(LispObject a, int32_t n)
         lenc = (lena+1) | 1;
     }
     if (lenc != lenx) // space to discard?
-        *reinterpret_cast<Header *>(&bignum_digits(a)[lenc]) = make_bighdr(
+        *reinterpret_cast<Header *>(&old_bignum_digits(a)[lenc]) = make_old_bighdr(
                     lenx-lenc);
-    numhdr(a) = make_bighdr(lena+1+CELL/4);
+    numhdr(a) = make_old_bighdr(lena+1+CELL/4);
     return a;
 }
 
@@ -361,7 +361,7 @@ LispObject quotbn1(LispObject a, int32_t n)
     int32_t lena = (bignum_length(a)-CELL)/4-1, i;
     uint32_t carry;
     if (!SIXTY_FOUR_BIT && lena == 0)      // one-word bignum as numerator
-    {   int32_t p = (int32_t)bignum_digits(a)[0];
+    {   int32_t p = (int32_t)old_bignum_digits(a)[0];
         nwork = p % n;
 // C does not define what happens on non-exact division involving
 // negative quantities, so I adjust things here so that the remainder
@@ -374,7 +374,7 @@ LispObject quotbn1(LispObject a, int32_t n)
         return nil;
     }
     else if (lena == 1)
-    {   int64_t p = ASL(bignum_digits64(a, 1), 31) | bignum_digits(a)[0];
+    {   int64_t p = ASL(old_bignum_digits64(a, 1), 31) | old_bignum_digits(a)[0];
         nwork = p % n;
         if (p < 0)
         {   if (nwork > 0) nwork -= n;
@@ -393,7 +393,7 @@ LispObject quotbn1(LispObject a, int32_t n)
 // The code here is something of a cop-out in that it allocates memory for
 // a copy of a even though it really does not need to. Maybe I should revisit
 // it sometime.
-    if ((int32_t)bignum_digits(a)[lena] < 0) a = negateb(a), sign = 3;
+    if ((int32_t)old_bignum_digits(a)[lena] < 0) a = negateb(a), sign = 3;
     else a = copyb(a), sign = 0;
     if (n < 0)
     {   sign ^= 1;
@@ -406,7 +406,7 @@ LispObject quotbn1(LispObject a, int32_t n)
     lena = (bignum_length(a)-CELL)/4;
     carry = 0;
     for (i=lena-1; i>=0; i--)
-        Ddivide(carry, bignum_digits(a)[i], carry, bignum_digits(a)[i], n);
+        Ddivide(carry, old_bignum_digits(a)[i], carry, old_bignum_digits(a)[i], n);
     if ((sign & 2) != 0) carry = -(int32_t)carry;
 // Beware and force carry to be treated as a signed value here!
     nwork = (int32_t)
@@ -440,22 +440,22 @@ static LispObject quotbi(LispObject a, LispObject b)
     int128_t p;
     switch (lena)
     {   case 0: // should never arise but put code in for frivolity!
-            p = static_cast<uint128_t>(bignum_digits64(a, 0));
+            p = static_cast<uint128_t>(old_bignum_digits64(a, 0));
             break;
         case 1:
             p = static_cast<uint128_t>(
-                    ASL(bignum_digits64(a, 1), 31) | bignum_digits(a)[0]);
+                    ASL(old_bignum_digits64(a, 1), 31) | old_bignum_digits(a)[0]);
             break;
         case 2:
             p = static_cast<uint128_t>(
-                    ASL(bignum_digits64(a, 2), 31) | bignum_digits(a)[1]);
-            p = ((uint128_t)(p) << 31) | bignum_digits(a)[0];
+                    ASL(old_bignum_digits64(a, 2), 31) | old_bignum_digits(a)[1]);
+            p = ((uint128_t)(p) << 31) | old_bignum_digits(a)[0];
             break;
         case 3:
             p = static_cast<uint128_t>(
-                    ASL(bignum_digits64(a, 3), 31) | bignum_digits(a)[2]);
-            p = ((uint128_t)(p) << 31) | bignum_digits(a)[1];
-            p = ((uint128_t)(p) << 31) | bignum_digits(a)[0];
+                    ASL(old_bignum_digits64(a, 3), 31) | old_bignum_digits(a)[2]);
+            p = ((uint128_t)(p) << 31) | old_bignum_digits(a)[1];
+            p = ((uint128_t)(p) << 31) | old_bignum_digits(a)[0];
             break;
         default:
             return quotbb(a, make_fake_bignum(n), QUOTBB_QUOTIENT_NEEDED);
@@ -490,22 +490,22 @@ static LispObject quotrembi(LispObject a, LispObject b)
     int128_t p;
     switch (lena)
     {   case 0: // should never arise but put code in for frivolity!
-            p = static_cast<uint128_t>(bignum_digits64(a, 0));
+            p = static_cast<uint128_t>(old_bignum_digits64(a, 0));
             break;
         case 1:
             p = static_cast<uint128_t>(
-                    ASL(bignum_digits64(a, 1), 31) | bignum_digits(a)[0]);
+                    ASL(old_bignum_digits64(a, 1), 31) | old_bignum_digits(a)[0]);
             break;
         case 2:
             p = static_cast<uint128_t>(
-                    ASL(bignum_digits64(a, 2), 31) | bignum_digits(a)[1]);
-            p = ((uint128_t)(p) << 31) | bignum_digits(a)[0];
+                    ASL(old_bignum_digits64(a, 2), 31) | old_bignum_digits(a)[1]);
+            p = ((uint128_t)(p) << 31) | old_bignum_digits(a)[0];
             break;
         case 3:
             p = static_cast<uint128_t>(
-                    ASL(bignum_digits64(a, 3), 31) | bignum_digits(a)[2]);
-            p = (((uint128_t)p) << 31) | bignum_digits(a)[1];
-            p = (((uint128_t)p) << 31) | bignum_digits(a)[0];
+                    ASL(old_bignum_digits64(a, 3), 31) | old_bignum_digits(a)[2]);
+            p = (((uint128_t)p) << 31) | old_bignum_digits(a)[1];
+            p = (((uint128_t)p) << 31) | old_bignum_digits(a)[0];
             break;
         default:
             return quotbb(a, make_fake_bignum(n),
@@ -535,7 +535,7 @@ static LispObject quotbs(LispObject a, LispObject b)
 //     else
 //     {   size_t i = lena;
 //         for (;;)
-//         {   trace_printf(" %.8x", bignum_digits(a)[i]);
+//         {   trace_printf(" %.8x", old_bignum_digits(a)[i]);
 //             if (i == 0) break;
 //             i--;
 //         }
@@ -547,7 +547,7 @@ static LispObject quotbs(LispObject a, LispObject b)
 // {   trace_printf("%s %.8x : ", msg, atop);
 //     size_t i = lena;
 //     for (;;)
-//     {   trace_printf(" %.8x", bignum_digits(a)[i]);
+//     {   trace_printf(" %.8x", old_bignum_digits(a)[i]);
 //         if (i == 0) break;
 //         i--;
 //     }
@@ -587,23 +587,23 @@ inline LispObject short_numerator(LispObject a, size_t lena,
 // digit shorter than that of b and a starts off [-2^30,...] while
 // b starts off [0,2^30,...].
     if (lena != lenb-1 ||
-        (int32_t)bignum_digits(a)[lena] != -0x40000000 ||
-        (int32_t)bignum_digits(b)[lenb] != 0 ||
-        bignum_digits(b)[lenb-1] != 0x40000000U) return fixnum_of_int(0);
+        (int32_t)old_bignum_digits(a)[lena] != -0x40000000 ||
+        (int32_t)old_bignum_digits(b)[lenb] != 0 ||
+        old_bignum_digits(b)[lenb-1] != 0x40000000U) return fixnum_of_int(0);
 // Furthermore all further digits of both a and b must be zero for the
 // odd case to apply.
     for (size_t i=0; i<lena; i++)
-        if (bignum_digits(a)[i] != 0x00000000U ||
-            bignum_digits(b)[i] != 0x00000000U) return fixnum_of_int(0);
+        if (old_bignum_digits(a)[i] != 0x00000000U ||
+            old_bignum_digits(b)[i] != 0x00000000U) return fixnum_of_int(0);
 // Here we go - return (-1) remainder zero.
     mv_2 = fixnum_of_int(0);
     return fixnum_of_int(-1);
 }
 
 inline size_t copy_unsigned(LispObject r, LispObject a, size_t lena)
-{   if (bignum_digits(a)[lena] == 0) lena--;
+{   if (old_bignum_digits(a)[lena] == 0) lena--;
     for (size_t i=0; i<=lena; i++)
-        bignum_digits(r)[i] = vbignum_digits(a)[i];
+        old_bignum_digits(r)[i] = old_bignum_digits(a)[i];
     return lena;
 }
 
@@ -615,11 +615,11 @@ inline size_t copy_negated(LispObject r, LispObject a, size_t lena)
 //  show("input to copy_negated ", a, lena);
 //  trace_printf("with lena = %d\n", (int)lena);
     for (size_t i=0; i<lena; i++) // all except the top digit
-    {   uint32_t d = (bignum_digits(a)[i] ^ 0x7fffffff) + carry;
-        bignum_digits(r)[i] = d & 0x7fffffff;
+    {   uint32_t d = (old_bignum_digits(a)[i] ^ 0x7fffffff) + carry;
+        old_bignum_digits(r)[i] = d & 0x7fffffff;
         carry = d >> 31;
     }
-    if ((bignum_digits(r)[lena] = ~bignum_digits(a)[lena] + carry) == 0)
+    if ((old_bignum_digits(r)[lena] = ~old_bignum_digits(a)[lena] + carry) == 0)
         lena--;
 //  show("result of copy_negated ", r, lena);
 //  trace_printf("with lena = %d\n", (int)lena);
@@ -637,32 +637,32 @@ inline int make_positive_and_copy(LispObject &a, size_t &lena,
     while (bignum_length(a)+16 >= bignum_length(big_dividend))
     {   size_t newlen = 2*bignum_length(big_dividend);
 //      trace_printf("newlen = %d\n", (int)newlen);
-        LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, newlen);
+        LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, newlen);
         big_dividend = w;
     }
     while (bignum_length(b)+16 >= bignum_length(big_divisor))
     {   size_t newlen = 2*bignum_length(big_divisor);
 //      trace_printf("newlen = %d\n", (int)newlen);
-        LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, newlen);
+        LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, newlen);
         big_divisor = w;
     }
     while (bignum_length(a)-bignum_length(b)+16 >= bignum_length(
                big_quotient))
     {   size_t newlen = 2*bignum_length(big_quotient);
 //      trace_printf("newlen = %d\n", (int)newlen);
-        LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, newlen);
+        LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, newlen);
         big_quotient = w;
     }
     int sign = 0;
 // While copying |a| into big_dividend and |b| into big_divisor I know that
 // the results will be positive, so I discard any leading zero digits that
 // might normally end up on the front of the numbers.
-    if ((int32_t)bignum_digits(a)[lena] < 0)
+    if ((int32_t)old_bignum_digits(a)[lena] < 0)
     {   lena = copy_negated(big_dividend, a, lena);
         sign = SIGN_QUOTIENT_NEGATIVE | SIGN_REMAINDER_NEGATIVE;
     }
     else lena = copy_unsigned(big_dividend, a, lena);
-    if ((int32_t)bignum_digits(b)[lenb] < 0)
+    if ((int32_t)old_bignum_digits(b)[lenb] < 0)
     {   lenb = copy_negated(big_divisor, b, lenb);
         sign ^= SIGN_QUOTIENT_NEGATIVE;
     }
@@ -683,9 +683,9 @@ inline int make_positive_and_copy(LispObject &a, size_t &lena,
 inline uint32_t timesbn(LispObject a, size_t len, uint32_t scale)
 {   uint32_t carry = 0;
     for (size_t i=0; i<=len; i++)
-    {   uint64_t d = (uint64_t)bignum_digits(a)[i] *
+    {   uint64_t d = (uint64_t)old_bignum_digits(a)[i] *
                      (uint64_t)scale + carry;
-        bignum_digits(a)[i] = (uint32_t)d & 0x7fffffff;
+        old_bignum_digits(a)[i] = (uint32_t)d & 0x7fffffff;
         carry = (uint32_t)(d >> 31);
     }
     return carry;
@@ -696,18 +696,18 @@ inline int32_t multiply_and_subtract(LispObject a, size_t lena,
                                      LispObject b, size_t lenb)
 {   int32_t carry = 0;
     for (size_t i=0; i<=lenb; i++)
-    {   int64_t d = (int64_t)bignum_digits(a)[lena-lenb+i] -
-                    (int64_t)bignum_digits(b)[i]*(int64_t)q0 +
+    {   int64_t d = (int64_t)old_bignum_digits(a)[lena-lenb+i] -
+                    (int64_t)old_bignum_digits(b)[i]*(int64_t)q0 +
                     (int64_t)carry;
 //      trace_printf("%.8x - %.8x * %.8x + %.8x = %" PRIx64 "\n",
-//          bignum_digits(a)[lena-lenb+i],
-//          bignum_digits(b)[i],
+//          old_bignum_digits(a)[lena-lenb+i],
+//          old_bignum_digits(b)[i],
 //          q0,
 //          carry,
 //          d);
-        bignum_digits(a)[lena-lenb+i] = (uint32_t)d & 0x7fffffff;
+        old_bignum_digits(a)[lena-lenb+i] = (uint32_t)d & 0x7fffffff;
         carry = (int32_t)(d >> 31);
-//      trace_printf("digit for a = %.8x\n", bignum_digits(a)[lena-lenb+i]);
+//      trace_printf("digit for a = %.8x\n", old_bignum_digits(a)[lena-lenb+i]);
 //      trace_printf("new carry = %.8x\n", (int)carry);
     }
 //  trace_printf("return %.8x\n", carry);
@@ -718,10 +718,10 @@ inline int32_t add_back_correction(LispObject a, size_t lena,
                                    LispObject b, size_t lenb)
 {   uint32_t carry = 0;
     for (size_t i=0; i<=lenb; i++)
-    {   uint32_t d = bignum_digits(a)[lena-lenb+i] +
-                     bignum_digits(b)[i] +
+    {   uint32_t d = old_bignum_digits(a)[lena-lenb+i] +
+                     old_bignum_digits(b)[i] +
                      carry;
-        bignum_digits(a)[lena-lenb+i] = d & 0x7fffffff;
+        old_bignum_digits(a)[lena-lenb+i] = d & 0x7fffffff;
         carry = d >> 31;
     }
     return carry;
@@ -730,9 +730,9 @@ inline int32_t add_back_correction(LispObject a, size_t lena,
 inline uint32_t next_quotient_digit(uint32_t atop,
                                     LispObject a, size_t &lena,
                                     LispObject b, size_t lenb)
-{   uint64_t p0 = ((uint64_t)atop << 31) | bignum_digits(a)[lena];
-    uint32_t q0 =  p0 / (uint64_t)bignum_digits(b)[lenb];
-    uint32_t r0 =  p0 % (uint64_t)bignum_digits(b)[lenb];
+{   uint64_t p0 = ((uint64_t)atop << 31) | old_bignum_digits(a)[lena];
+    uint32_t q0 =  p0 / (uint64_t)old_bignum_digits(b)[lenb];
+    uint32_t r0 =  p0 % (uint64_t)old_bignum_digits(b)[lenb];
 // At this stage q0 may be correct or it may be an over-estimate by 1 or 2,
 // but never any worse than that.
 //
@@ -740,8 +740,8 @@ inline uint32_t next_quotient_digit(uint32_t atop,
 // by 2 and most when it was in error by 1.
     if (q0 == 0x80000000U ||
         (lenb > 0 &&
-           (uint64_t)q0*(uint64_t)bignum_digits(b)[lenb-1] >
-           (((uint64_t)r0 << 31) | bignum_digits(a)[lena-1])))
+           (uint64_t)q0*(uint64_t)old_bignum_digits(b)[lenb-1] >
+           (((uint64_t)r0 << 31) | old_bignum_digits(a)[lena-1])))
         q0--;
 //  trace_printf("Leading quotient digit = %d = %#x\n", q0, q0);
 //
@@ -768,18 +768,18 @@ inline size_t unscale(LispObject a, size_t lena, uint32_t scale)
 {   uint32_t atop = 0;
     size_t i = lena;
     for (;;)
-    {   uint64_t d = ((uint64_t)atop << 31) | bignum_digits(a)[i];
-        bignum_digits(a)[i] = (uint32_t)(d / scale);
+    {   uint64_t d = ((uint64_t)atop << 31) | old_bignum_digits(a)[i];
+        old_bignum_digits(a)[i] = (uint32_t)(d / scale);
         atop = (uint32_t)(d % scale);
         if (i == 0) break;
         i--;
     }
-    while (lena != 0 && bignum_digits(a)[lena] == 0) lena--;
+    while (lena != 0 && old_bignum_digits(a)[lena] == 0) lena--;
 // Deal with the CSL oddity that the top digit of a bignum is treated as
 // a signed 31-bit value, and so I sometimes need a leading zero ahead of it.
-    if ((bignum_digits(a)[lena] & 0x40000000) != 0)
+    if ((old_bignum_digits(a)[lena] & 0x40000000) != 0)
     {   lena++;
-        bignum_digits(a)[lena] = 0;
+        old_bignum_digits(a)[lena] = 0;
     }
     return lena;
 }
@@ -788,13 +788,13 @@ inline size_t unscale(LispObject a, size_t lena, uint32_t scale)
 // representation.
 
 inline size_t fix_up_bignum_length(LispObject q, size_t lenq)
-{   if ((bignum_digits(q)[lenq] & 0x40000000U) != 0)
+{   if ((old_bignum_digits(q)[lenq] & 0x40000000U) != 0)
     {   lenq++;
-        bignum_digits(q)[lenq] = 0;
+        old_bignum_digits(q)[lenq] = 0;
     }
     else while (lenq != 0 &&
-                    bignum_digits(q)[lenq] == 0 &&
-                    (bignum_digits(q)[lenq-1] & 0x40000000U) == 0) lenq--;
+                    old_bignum_digits(q)[lenq] == 0 &&
+                    (old_bignum_digits(q)[lenq-1] & 0x40000000U) == 0) lenq--;
     return lenq;
 }
 
@@ -804,22 +804,22 @@ inline size_t fix_up_bignum_length(LispObject q, size_t lenq)
 inline size_t negate_in_place(LispObject a, size_t lena)
 {   uint32_t carry = 1;
     for (size_t i=0; i<lena; i++)
-    {   uint32_t d = (bignum_digits(a)[i] ^ 0x7fffffff) + carry;
-        bignum_digits(a)[i] = d & 0x7fffffff;
+    {   uint32_t d = (old_bignum_digits(a)[i] ^ 0x7fffffff) + carry;
+        old_bignum_digits(a)[i] = d & 0x7fffffff;
         carry = d >> 31;
-//      trace_printf("negate in place: %.8x %.8x\n", bignum_digits(a)[i], carry);
+//      trace_printf("negate in place: %.8x %.8x\n", old_bignum_digits(a)[i], carry);
     }
 // I treat the top digit specially since it is thought of as a signed value.
-    int32_t d = ~bignum_digits(a)[lena] + carry;
+    int32_t d = ~old_bignum_digits(a)[lena] + carry;
 //  trace_printf("top digits = %.8x\n", d);
     if (d == -1 &&
         lena != 0 &&
-        (bignum_digits(a)[lena-1] & 0x40000000U) != 0)
+        (old_bignum_digits(a)[lena-1] & 0x40000000U) != 0)
     {   lena--;   // Shorten the number.
 //  trace_printf("shorten and force top bit of previous\n");
-        bignum_digits(a)[lena] |= 0x80000000;
+        old_bignum_digits(a)[lena] |= 0x80000000;
     }
-    else bignum_digits(a)[lena] = d;
+    else old_bignum_digits(a)[lena] = d;
     return lena;
 }
 
@@ -827,18 +827,18 @@ inline LispObject pack_up_result(LispObject a, size_t lena)
 {
 //  show("pack_up_result ", a, lena);
     if (lena == 0 &&
-        (SIXTY_FOUR_BIT || valid_as_fixnum((int32_t)bignum_digits(a)[0])))
-        return fixnum_of_int((int32_t)bignum_digits(a)[0]);
+        (SIXTY_FOUR_BIT || valid_as_fixnum((int32_t)old_bignum_digits(a)[0])))
+        return fixnum_of_int((int32_t)old_bignum_digits(a)[0]);
     else if (SIXTY_FOUR_BIT && lena == 1)
-    {   int64_t r = ASL(bignum_digits64(a, 1), 31) | bignum_digits(a)[0];
+    {   int64_t r = ASL(old_bignum_digits64(a, 1), 31) | old_bignum_digits(a)[0];
         if (valid_as_fixnum(r)) return fixnum_of_int(r);
     }
-    LispObject r = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, CELL+4*lena+4);
+    LispObject r = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, CELL+4*lena+4);
 //  trace_printf("lena = %d  r = %p\n", (int)lena, (void *)r);
     for (size_t i=0; i<=lena; i++)
-        bignum_digits(r)[i] = vbignum_digits(a)[i];
+        old_bignum_digits(r)[i] = old_bignum_digits(a)[i];
     if ((SIXTY_FOUR_BIT && (lena & 1) == 0) ||
-        (!SIXTY_FOUR_BIT && (lena & 1) != 0)) bignum_digits(r)[lena+1] = 0;
+        (!SIXTY_FOUR_BIT && (lena & 1) != 0)) old_bignum_digits(r)[lena+1] = 0;
     return r;
 }
 
@@ -870,10 +870,10 @@ LispObject quotbb(LispObject a, LispObject b, int need)
 // "digit -1" which does not exist. In reality in that case it treats
 // the header word of the bignum as if it has been part of the numeric data.
     if (!SIXTY_FOUR_BIT && (lenb == 0 ||
-                            (lenb == 1 && (bignum_digits(b)[1]==0 ||
-                                           (int32_t)bignum_digits(b)[1]==-1))))
-    {   int32_t nn = (int32_t)bignum_digits(b)[0];
-        if (lenb != 0 && (int32_t)bignum_digits(b)[1]==-1)
+                            (lenb == 1 && (old_bignum_digits(b)[1]==0 ||
+                                           (int32_t)old_bignum_digits(b)[1]==-1))))
+    {   int32_t nn = (int32_t)old_bignum_digits(b)[0];
+        if (lenb != 0 && (int32_t)old_bignum_digits(b)[1]==-1)
             nn = (int32_t)((uint32_t)nn | 0x80000000U);
         LispObject q = quotbn(a, nn);
         if ((need & QUOTBB_REMAINDER_NEEDED) != 0)
@@ -905,23 +905,23 @@ LispObject quotbb(LispObject a, LispObject b, int need)
 // but there is space to store that.
 //
 // The scale factor used here is as per Knuth II edition II. Edition III
-// proposed 0x7fffffffU/bignum_digits(b)[lenb] and if you look at just the
+// proposed 0x7fffffffU/old_bignum_digits(b)[lenb] and if you look at just the
 // leading digit of b alone that seems OK, but I am concerned that when you
 // take lower digits of b into account that multiplying b by it can overflow.
-    uint32_t scale = 0x80000000U / (bignum_digits(b)[lenb] + 1);
+    uint32_t scale = 0x80000000U / (old_bignum_digits(b)[lenb] + 1);
 // When I scale the dividend expands into an extra digit but the scale
 // factor has been chosen so that the divisor does not. So beware that
 // a now has digits running from 0 to lena+1.
-    bignum_digits(a)[lena+1] = timesbn(a, lena, scale);
+    old_bignum_digits(a)[lena+1] = timesbn(a, lena, scale);
     uint32_t btop = timesbn(b, lenb, scale);
     static_cast<void>(btop); // To get rid of warning on unused variable btop.
     assert(btop == 0);
     size_t m = lenq;
     for (;;)
     {   uint32_t q = next_quotient_digit(
-                         bignum_digits(a)[lena+1], a, lena,
+                         old_bignum_digits(a)[lena+1], a, lena,
                          b, lenb);
-        bignum_digits(big_quotient)[m] = q;
+        old_bignum_digits(big_quotient)[m] = q;
         if (m == 0) break;
         m--;
     }
@@ -1111,7 +1111,7 @@ LispObject quot2(LispObject a, LispObject b)
                 case TAG_NUMBERS+TAG_XBIT:
                 {   int32_t hb = type_of_header(numhdr(b));
                     switch (hb)
-                    {   case TYPE_BIGNUM:
+                    {   case TYPE_OLD_BIGNUM:
                             return quotib(a, b);
                         case TYPE_RATNUM:
                             return quotir(a, b);
@@ -1140,7 +1140,7 @@ LispObject quot2(LispObject a, LispObject b)
                 case TAG_NUMBERS+TAG_XBIT:
                 {   int32_t hb = type_of_header(numhdr(b));
                     switch (hb)
-                    {   case TYPE_BIGNUM:
+                    {   case TYPE_OLD_BIGNUM:
                             return quotsb(a, b);
                         case TYPE_RATNUM:
                             return quotsr(a, b);
@@ -1160,7 +1160,7 @@ LispObject quot2(LispObject a, LispObject b)
         case TAG_NUMBERS+TAG_XBIT:
         {   int32_t ha = type_of_header(numhdr(a));
             switch (ha)
-            {   case TYPE_BIGNUM:
+            {   case TYPE_OLD_BIGNUM:
                     switch (static_cast<int>(b) & XTAG_BITS)
                     {   case TAG_FIXNUM:
                             return quotbi(a, b);
@@ -1170,7 +1170,7 @@ LispObject quot2(LispObject a, LispObject b)
                         case TAG_NUMBERS+TAG_XBIT:
                         {   int32_t hb = type_of_header(numhdr(b));
                             switch (hb)
-                            {   case TYPE_BIGNUM:
+                            {   case TYPE_OLD_BIGNUM:
                                     return quotbb(a, b, QUOTBB_QUOTIENT_NEEDED);
                                 case TYPE_RATNUM:
                                     return quotbr(a, b);
@@ -1196,7 +1196,7 @@ LispObject quot2(LispObject a, LispObject b)
                         case TAG_NUMBERS+TAG_XBIT:
                         {   int32_t hb = type_of_header(numhdr(b));
                             switch (hb)
-                            {   case TYPE_BIGNUM:
+                            {   case TYPE_OLD_BIGNUM:
                                     return quotrb(a, b);
                                 case TYPE_RATNUM:
                                     return quotrr(a, b);
@@ -1222,7 +1222,7 @@ LispObject quot2(LispObject a, LispObject b)
                         case TAG_NUMBERS+TAG_XBIT:
                         {   int32_t hb = type_of_header(numhdr(b));
                             switch (hb)
-                            {   case TYPE_BIGNUM:
+                            {   case TYPE_OLD_BIGNUM:
                                     return quotcb(a, b);
                                 case TYPE_RATNUM:
                                     return quotcr(a, b);
@@ -1252,7 +1252,7 @@ LispObject quot2(LispObject a, LispObject b)
                 case TAG_NUMBERS+TAG_XBIT:
                 {   int32_t hb = type_of_header(numhdr(b));
                     switch (hb)
-                    {   case TYPE_BIGNUM:
+                    {   case TYPE_OLD_BIGNUM:
                             return quotfb(a, b);
                         case TYPE_RATNUM:
                             return quotfr(a, b);
@@ -1307,7 +1307,7 @@ LispObject quotrem2(LispObject a, LispObject b)
                 case TAG_NUMBERS+TAG_XBIT:
                 {   int32_t hb = type_of_header(numhdr(b));
                     switch (hb)
-                    {   case TYPE_BIGNUM:
+                    {   case TYPE_OLD_BIGNUM:
                             return quotib(a, b);
                         case TYPE_RATNUM:
                             return quotir(a, b);
@@ -1336,7 +1336,7 @@ LispObject quotrem2(LispObject a, LispObject b)
                 case TAG_NUMBERS+TAG_XBIT:
                 {   int32_t hb = type_of_header(numhdr(b));
                     switch (hb)
-                    {   case TYPE_BIGNUM:
+                    {   case TYPE_OLD_BIGNUM:
                             return quotsb(a, b);
                         case TYPE_RATNUM:
                             return quotsr(a, b);
@@ -1356,7 +1356,7 @@ LispObject quotrem2(LispObject a, LispObject b)
         case TAG_NUMBERS+TAG_XBIT:
         {   int32_t ha = type_of_header(numhdr(a));
             switch (ha)
-            {   case TYPE_BIGNUM:
+            {   case TYPE_OLD_BIGNUM:
                     switch (static_cast<int>(b) & XTAG_BITS)
                     {   case TAG_FIXNUM:
                             return quotrembi(a, b);
@@ -1366,7 +1366,7 @@ LispObject quotrem2(LispObject a, LispObject b)
                         case TAG_NUMBERS+TAG_XBIT:
                         {   int32_t hb = type_of_header(numhdr(b));
                             switch (hb)
-                            {   case TYPE_BIGNUM:
+                            {   case TYPE_OLD_BIGNUM:
                                     return quotbb(a, b,
                                                   QUOTBB_QUOTIENT_NEEDED |
                                                   QUOTBB_REMAINDER_NEEDED);
@@ -1394,7 +1394,7 @@ LispObject quotrem2(LispObject a, LispObject b)
                         case TAG_NUMBERS+TAG_XBIT:
                         {   int32_t hb = type_of_header(numhdr(b));
                             switch (hb)
-                            {   case TYPE_BIGNUM:
+                            {   case TYPE_OLD_BIGNUM:
                                     return quotrb(a, b);
                                 case TYPE_RATNUM:
                                     return quotrr(a, b);
@@ -1420,7 +1420,7 @@ LispObject quotrem2(LispObject a, LispObject b)
                         case TAG_NUMBERS+TAG_XBIT:
                         {   int32_t hb = type_of_header(numhdr(b));
                             switch (hb)
-                            {   case TYPE_BIGNUM:
+                            {   case TYPE_OLD_BIGNUM:
                                     return quotcb(a, b);
                                 case TYPE_RATNUM:
                                     return quotcr(a, b);
@@ -1450,7 +1450,7 @@ LispObject quotrem2(LispObject a, LispObject b)
                 case TAG_NUMBERS+TAG_XBIT:
                 {   int32_t hb = type_of_header(numhdr(b));
                     switch (hb)
-                    {   case TYPE_BIGNUM:
+                    {   case TYPE_OLD_BIGNUM:
                             return quotfb(a, b);
                         case TYPE_RATNUM:
                             return quotfr(a, b);
@@ -1524,7 +1524,7 @@ LispObject CLquot2(LispObject a, LispObject b)
                 case TAG_NUMBERS+TAG_XBIT:
                 {   int32_t hb = type_of_header(numhdr(b));
                     switch (hb)
-                    {   case TYPE_BIGNUM:
+                    {   case TYPE_OLD_BIGNUM:
                             return CLquotib(a, b);
                         case TYPE_RATNUM:
                             return quotir(a, b);
@@ -1553,7 +1553,7 @@ LispObject CLquot2(LispObject a, LispObject b)
                 case TAG_NUMBERS+TAG_XBIT:
                 {   int32_t hb = type_of_header(numhdr(b));
                     switch (hb)
-                    {   case TYPE_BIGNUM:
+                    {   case TYPE_OLD_BIGNUM:
                             return quotsb(a, b);
                         case TYPE_RATNUM:
                             return quotsr(a, b);
@@ -1573,7 +1573,7 @@ LispObject CLquot2(LispObject a, LispObject b)
         case TAG_NUMBERS+TAG_XBIT:
         {   int32_t ha = type_of_header(numhdr(a));
             switch (ha)
-            {   case TYPE_BIGNUM:
+            {   case TYPE_OLD_BIGNUM:
                     switch (static_cast<int>(b) & XTAG_BITS)
                     {   case TAG_FIXNUM:
                             return CLquotbi(a, b);
@@ -1583,7 +1583,7 @@ LispObject CLquot2(LispObject a, LispObject b)
                         case TAG_NUMBERS+TAG_XBIT:
                         {   int32_t hb = type_of_header(numhdr(b));
                             switch (hb)
-                            {   case TYPE_BIGNUM:
+                            {   case TYPE_OLD_BIGNUM:
                                     return CLquotbb(a, b);
                                 case TYPE_RATNUM:
                                     return quotbr(a, b);
@@ -1609,7 +1609,7 @@ LispObject CLquot2(LispObject a, LispObject b)
                         case TAG_NUMBERS+TAG_XBIT:
                         {   int32_t hb = type_of_header(numhdr(b));
                             switch (hb)
-                            {   case TYPE_BIGNUM:
+                            {   case TYPE_OLD_BIGNUM:
                                     return quotrb(a, b);
                                 case TYPE_RATNUM:
                                     return quotrr(a, b);
@@ -1635,7 +1635,7 @@ LispObject CLquot2(LispObject a, LispObject b)
                         case TAG_NUMBERS+TAG_XBIT:
                         {   int32_t hb = type_of_header(numhdr(b));
                             switch (hb)
-                            {   case TYPE_BIGNUM:
+                            {   case TYPE_OLD_BIGNUM:
                                     return quotcb(a, b);
                                 case TYPE_RATNUM:
                                     return quotcr(a, b);
@@ -1665,7 +1665,7 @@ LispObject CLquot2(LispObject a, LispObject b)
                 case TAG_NUMBERS+TAG_XBIT:
                 {   int32_t hb = type_of_header(numhdr(b));
                     switch (hb)
-                    {   case TYPE_BIGNUM:
+                    {   case TYPE_OLD_BIGNUM:
                             return quotfb(a, b);
                         case TYPE_RATNUM:
                             return quotfr(a, b);

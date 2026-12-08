@@ -432,7 +432,7 @@ void findHeadersInChunk(size_t firstChunk, size_t lastChunk, Page* p)
                 {   case TYPE_FLOAT:
                         s1 += TAG_BOXFLOAT;
                         break;
-                    case TYPE_BIGNUM: case TYPE_NEW_BIGNUM:
+                    case TYPE_OLD_BIGNUM: case TYPE_NEW_BIGNUM:
                         s1 += TAG_NUMBERS;
                         break;
                     default:

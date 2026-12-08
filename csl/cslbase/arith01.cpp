@@ -250,7 +250,7 @@ double float_of_number(LispObject a)
 // but if I am worried about perfect rounding I may need to review the
 // code in arith-float.cpp again.
             case TYPE_RATNUM:
-                return Unary(RawFloat, a);
+                return G<gRawFloat>(a);
             default:
 // If the value was non-numeric or a complex number I hand back 0.0,
 // and since I am supposed to have checked the object type already
@@ -376,16 +376,16 @@ LispObject make_fake_bignum(intptr_t n)
     if (!SIXTY_FOUR_BIT ||
         (-0x40000000 <= n &&
          n < 0x40000000))
-    {   bignum_digits(big_fake1)[0] = n;
-        if (SIXTY_FOUR_BIT) bignum_digits(big_fake1)[1] = 0;  // padding
+    {   old_bignum_digits(big_fake1)[0] = n;
+        if (SIXTY_FOUR_BIT) old_bignum_digits(big_fake1)[1] = 0;  // padding
         return big_fake1;
     }
 // Otherwise it must be a 2-digit bignum. That could cope with 31+31=62 bit
 // numbers and a fixnum can only be 60 bits, so I never need a 3-digit
 // bignum.
-    bignum_digits(big_fake2)[1] = (int32_t)ASR((int64_t)n, 31);
-    bignum_digits(big_fake2)[0] = (uint32_t)(n & 0x7fffffff);
-    if (!SIXTY_FOUR_BIT) bignum_digits(big_fake2)[2] = 0;     // padding
+    old_bignum_digits(big_fake2)[1] = (int32_t)ASR((int64_t)n, 31);
+    old_bignum_digits(big_fake2)[0] = (uint32_t)(n & 0x7fffffff);
+    if (!SIXTY_FOUR_BIT) old_bignum_digits(big_fake2)[2] = 0;     // padding
     return big_fake2;
 }
 
@@ -394,8 +394,8 @@ LispObject make_one_word_bignum(int32_t n)
 // done when n is outside the range 0xf8000000 to 0x07ffffff, but
 // inside the range 0xc0000000 to 0x3fffffff on a 32-bit machine. It
 // should never be needed on a 64-bit system!
-{   LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, CELL+4);
-    bignum_digits(w)[0] = n;
+{   LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, CELL+4);
+    old_bignum_digits(w)[0] = n;
     return w;
 }
 
@@ -403,9 +403,9 @@ LispObject make_two_word_bignum(int32_t a1, uint32_t a0)
 // This make a 2-word bignum from the 2-word value (a1,a0), where it
 // must have been arranged already that a1 and a0 are correctly
 // normalized to put in the two words as indicated.
-{   LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, CELL+8);
-    bignum_digits(w)[0] = a0;
-    bignum_digits(w)[1] = a1;
+{   LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, CELL+8);
+    old_bignum_digits(w)[0] = a0;
+    old_bignum_digits(w)[1] = a1;
     return w;
 }
 
@@ -413,10 +413,10 @@ LispObject make_three_word_bignum(int32_t a2, uint32_t a1, uint32_t a0)
 // This make a 3-word bignum from the 3-word value (a2,a1,a0), where it
 // must have been arranged already that the values are correctly
 // normalized.
-{   LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, CELL+12);
-    bignum_digits(w)[0] = a0;
-    bignum_digits(w)[1] = a1;
-    bignum_digits(w)[2] = a2;
+{   LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, CELL+12);
+    old_bignum_digits(w)[0] = a0;
+    old_bignum_digits(w)[1] = a1;
+    old_bignum_digits(w)[2] = a2;
     return w;
 }
 
@@ -425,11 +425,11 @@ LispObject make_four_word_bignum(int32_t a3, uint32_t a2,
 // This make a 4-word bignum from the 4-word value (a3,a2,a1,a0), where it
 // must have been arranged already that the values are correctly
 // normalized.
-{   LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, CELL+16);
-    bignum_digits(w)[0] = a0;
-    bignum_digits(w)[1] = a1;
-    bignum_digits(w)[2] = a2;
-    bignum_digits(w)[3] = a3;
+{   LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, CELL+16);
+    old_bignum_digits(w)[0] = a0;
+    old_bignum_digits(w)[1] = a1;
+    old_bignum_digits(w)[2] = a2;
+    old_bignum_digits(w)[3] = a3;
     return w;
 }
 
@@ -438,12 +438,12 @@ LispObject make_five_word_bignum(int32_t a4, uint32_t a3, uint32_t a2,
 // This make a 5-word bignum from the 5-word value (a4,a3,a2,a1,a0), where it
 // must have been arranged already that the values are correctly
 // normalized.
-{   LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, CELL+20);
-    bignum_digits(w)[0] = a0;
-    bignum_digits(w)[1] = a1;
-    bignum_digits(w)[2] = a2;
-    bignum_digits(w)[3] = a3;
-    bignum_digits(w)[4] = a4;
+{   LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, CELL+20);
+    old_bignum_digits(w)[0] = a0;
+    old_bignum_digits(w)[1] = a1;
+    old_bignum_digits(w)[2] = a2;
+    old_bignum_digits(w)[3] = a3;
+    old_bignum_digits(w)[4] = a4;
     return w;
 }
 
@@ -481,14 +481,14 @@ static double bignum_to_float(LispObject v, int32_t h, int *xp)
 // bounded only by the limit on exponents.
 {   int32_t n = (h-CELL-4)/4;  // Last index into the data
     int x = 31*static_cast<int>(n);
-    int32_t msd = (int32_t)bignum_digits(v)[n];
+    int32_t msd = (int32_t)old_bignum_digits(v)[n];
 // NB signed conversion on next line
     double r = static_cast<double>(msd);
 // If I have a one-word bignum then there is no messing around needed and the
 // number will be converted to floating point without any rounding.
     if (n != 0)
     {   if (n == 1)
-        {   r = TWO_31*r + static_cast<double>(bignum_digits(v)[--n]);
+        {   r = TWO_31*r + static_cast<double>(old_bignum_digits(v)[--n]);
 // A two-word bignum may involve rounding, but each digit can be
 // converted exactly and a correct result should emerge from the single
 // addition that combines low and high parts.
@@ -504,12 +504,12 @@ static double bignum_to_float(LispObject v, int32_t h, int *xp)
 // Here the top digit is reasonably small, so I can combine the top two
 // digits to get a value that will be at worst 48-bits wide and hence
 // will be converted to floating point without any rounding at all.
-                r = TWO_31*r + static_cast<double>(bignum_digits(v)[--n]);
+                r = TWO_31*r + static_cast<double>(old_bignum_digits(v)[--n]);
                 x -= 31;
 // Now I need to combine in lower order bits
-                lo = bignum_digits(v)[--n];
+                lo = old_bignum_digits(v)[--n];
                 while (n > 0)
-                {   if (bignum_digits(v)[--n] != 0) lo |= 1;
+                {   if (old_bignum_digits(v)[--n] != 0) lo |= 1;
                 }
 // The bottom bit of lo will be well below the bits that contribute
 // directly to the result, but by ORing in 1 there if any lower word is
@@ -522,14 +522,14 @@ static double bignum_to_float(LispObject v, int32_t h, int *xp)
 // Here the top digit is reasonably large, so I will combine it with the
 // top 15 bits from the second highest digit. That will give me a value
 // using between 31 and 46 bits. This can be computed without rounding.
-                int32_t mid = bignum_digits(v)[--n];
+                int32_t mid = old_bignum_digits(v)[--n];
                 r = 32768.0*r + static_cast<double>(mid >> 16);
                 x -= 15;
-                lo = bignum_digits(v)[--n];
+                lo = old_bignum_digits(v)[--n];
                 mid = ((mid & 0xffff) << 15) | (lo >> 16);
                 if ((lo & 0xffff) != 0) mid |= 1;
                 while (n > 0)
-                {   if (bignum_digits(v)[--n] != 0) mid |= 1;
+                {   if (old_bignum_digits(v)[--n] != 0) mid |= 1;
                 }
                 r = TWO_31*r + static_cast<double>(mid);
                 x -= 31;
@@ -727,7 +727,7 @@ double float_of_number(LispObject a)
         int x1;
         double r1;
         switch (type_of_header(h))
-        {   case TYPE_BIGNUM:
+        {   case TYPE_OLD_BIGNUM:
                 r1 = bignum_to_float(a, length_of_header(h), &x1);
                 return std::ldexp(r1, x1);
             case TYPE_RATNUM:
@@ -767,17 +767,17 @@ int32_t thirty_two_bits(LispObject a)
             return (int32_t)r;
         case TAG_NUMBERS:
         case TAG_NUMBERS+TAG_XBIT:
-            if (is_bignum(a))
+            if (is_old_bignum(a))
             {   size_t len = bignum_length(a);
 // Note that I keep 31 bits per word and use a 2s complement representation.
 // thus if I have a one-word bignum I just want its contents but in all
 // other cases I need just one bit from the next word up.
 // The left shift by 31-bits is OK because it is on an unsigned value.
-                if (len == CELL+4) return bignum_digits(a)[0]; // One word.
+                if (len == CELL+4) return old_bignum_digits(a)[0]; // One word.
                 if (len == CELL+8)
-                {   uint32_t d1 = bignum_digits(a)[1];
+                {   uint32_t d1 = old_bignum_digits(a)[1];
                     if (d1 == 0 || d1 == 0xffffffff)
-                        return bignum_digits(a)[0] | (d1 << 31);
+                        return old_bignum_digits(a)[0] | (d1 << 31);
                 }
             }
         // else drop through
@@ -802,18 +802,18 @@ uint32_t thirty_two_bits_unsigned(LispObject a)
             return (int32_t)r;
         case TAG_NUMBERS:
         case TAG_NUMBERS+TAG_XBIT:
-            if (is_bignum(a))
+            if (is_old_bignum(a))
             {   size_t len = bignum_length(a);
 // Note that I keep 31 bits per word and use a 2s complement representation.
                 if (len == CELL+4)
-                {   int32_t w = (int32_t)bignum_digits(a)[0]; // One word.
+                {   int32_t w = (int32_t)old_bignum_digits(a)[0]; // One word.
                     if (w < 0) return 0;
                     else return w;
                 }
                 if (len == CELL+8)
-                {   uint32_t d1 = bignum_digits(a)[1];
+                {   uint32_t d1 = old_bignum_digits(a)[1];
                     if (d1 == 0 || d1 == 1)
-                        return bignum_digits(a)[0] | (d1 << 31);
+                        return old_bignum_digits(a)[0] | (d1 << 31);
                 }
             }
         // else drop through
@@ -832,21 +832,21 @@ int64_t sixty_four_bits(LispObject a)
             return (int64_t)int_of_fixnum(a); // always in range
         case TAG_NUMBERS:
         case TAG_NUMBERS+TAG_XBIT:
-            if (is_bignum(a))
+            if (is_old_bignum(a))
             {   int len = bignum_length(a);
                 switch (len)
                 {   case CELL+4:
 // One word bignum. Do a double cast to stress how sign extension is needed.
-                        return (int64_t)(int32_t)bignum_digits(a)[0];
+                        return (int64_t)(int32_t)old_bignum_digits(a)[0];
                     case CELL+8:
 // Here the bignum provides 62 bits as a 2s complement value
-                        return bignum_digits(a)[0] |
-                               ASL(bignum_digits64(a, 1), 31);
+                        return old_bignum_digits(a)[0] |
+                               ASL(old_bignum_digits64(a, 1), 31);
                     default:
-                        int64_t d2 = bignum_digits64(a, 2);
+                        int64_t d2 = old_bignum_digits64(a, 2);
                         if (d2==0 || d2==1 || d2==-1 || d2==-2)
-                            return bignum_digits(a)[0] |
-                                   ((uint64_t)bignum_digits(a)[1] << 31) |
+                            return old_bignum_digits(a)[0] |
+                                   ((uint64_t)old_bignum_digits(a)[1] << 31) |
                                    ASL(d2, 62);
                 }
             }
@@ -864,21 +864,21 @@ uint64_t sixty_four_bits_unsigned(LispObject a)
             return (uint64_t)int_of_fixnum(a);
         case TAG_NUMBERS:
         case TAG_NUMBERS+TAG_XBIT:
-            if (is_bignum(a))
+            if (is_old_bignum(a))
             {   int len = bignum_length(a);
                 switch (len)
                 {   case CELL+4:
-                        if ((int32_t)bignum_digits(a)[0] < 0) return 0;
-                        return (uint64_t)bignum_digits(a)[0];
+                        if ((int32_t)old_bignum_digits(a)[0] < 0) return 0;
+                        return (uint64_t)old_bignum_digits(a)[0];
                     case CELL+8:
-                        if ((int32_t)bignum_digits(a)[1] < 0) return 0;
-                        return bignum_digits(a)[0] |
-                               ASL(bignum_digits64(a, 1), 31);
+                        if ((int32_t)old_bignum_digits(a)[1] < 0) return 0;
+                        return old_bignum_digits(a)[0] |
+                               ASL(old_bignum_digits64(a, 1), 31);
                     default:
-                        int64_t d2 = bignum_digits64(a, 2);
+                        int64_t d2 = old_bignum_digits64(a, 2);
                         if (d2==0 || d2==1 || d2==2 || d2==3)
-                            return bignum_digits(a)[0] |
-                                   ((uint64_t)bignum_digits(a)[1] << 31) |
+                            return old_bignum_digits(a)[0] |
+                                   ((uint64_t)old_bignum_digits(a)[1] << 31) |
                                    ASL(d2, 62);
                 }
             }
@@ -1138,12 +1138,12 @@ inline LispObject plus_i_b(LispObject a1, LispObject a2)
 // a fixnum. The test on SIXTY_FOUR_BIT here should end up letting a reasonably
 // clever compiler omit the code that covers this case.
     if (!SIXTY_FOUR_BIT && len == 1)
-        return make_lisp_integerptr((int32_t)bignum_digits(a2)[0] + s1);
+        return make_lisp_integerptr((int32_t)old_bignum_digits(a2)[0] + s1);
 // I write out the 2-word case longhand because in the 64-bit case
 // it can yield a fixnum.
     if (len == 2)
-    {   int64_t s = (ASL(bignum_digits64(a2,1),
-                         31) | bignum_digits(a2)[0]) +
+    {   int64_t s = (ASL(old_bignum_digits64(a2,1),
+                         31) | old_bignum_digits(a2)[0]) +
                     (int64_t)s1;
 // a 2-word bignum has at worst 62 bits and a fixnum 28 or 60, so their
 // sum can not overflow a 64-bit word.
@@ -1152,23 +1152,23 @@ inline LispObject plus_i_b(LispObject a1, LispObject a2)
 // The bignum a2 now has at least 3 digits. I will view this as now a case
 // where I do not need to optimise edge cases so carefully, and where the
 // length (as a bignum) of the result is rather likely to match that of a2.
-    LispObject c = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, CELL+4*len);
+    LispObject c = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, CELL+4*len);
 // Add in the lowest digit by hand because at this stage s1 can have
 // more than 31 bits and so intrudes beyond there.
-    uint32_t d0 = bignum_digits(a2)[0] + (uint32_t)clear_top_bit(s1);
-    bignum_digits(c)[0] = clear_top_bit(d0);
+    uint32_t d0 = old_bignum_digits(a2)[0] + (uint32_t)clear_top_bit(s1);
+    old_bignum_digits(c)[0] = clear_top_bit(d0);
     s1 = ASR((int64_t)s1, 31);
     if (top_bit_set(d0)) s1 = s1 + 1;
 // Now s1 is at most 29 bits... I can treat it as a carry from the
 // previous digit. Note that it may be either positive or negative
     for (i=1; i<len-1; i++)
-    {   uint32_t s = bignum_digits(a2)[i] + (uint32_t)(s1 & 0x7fffffff);
+    {   uint32_t s = old_bignum_digits(a2)[i] + (uint32_t)(s1 & 0x7fffffff);
         s1 = ASR((int64_t)s1,
                  31); // Note that s1 was signed so this is -1, 0 or 1
-        bignum_digits(c)[i] = s & 0x7fffffff;
+        old_bignum_digits(c)[i] = s & 0x7fffffff;
         s1 = s1 + top_bit(s);
     }
-    s1 = (int32_t)ADD32(s1, bignum_digits(a2)[i]);
+    s1 = (int32_t)ADD32(s1, old_bignum_digits(a2)[i]);
 // A trap I fell into here is that ADD32 returns an unsigned result and when
 // that expands to an uniptr_t on a 64-bit machine it gets zero bits stuck
 // on the front. Then when I compare against -1 it says "no".
@@ -1177,11 +1177,11 @@ inline LispObject plus_i_b(LispObject a1, LispObject a2)
 // Here the most significant digit did not produce an overflow, but maybe
 // what we actually had was some cancellation and the MSD is now zero
 // or -1, so that the number should shrink...
-        if ((s1 == 0 && (bignum_digits(c)[i-1] & 0x40000000) == 0) ||
-            (s1 == -1 && (bignum_digits(c)[i-1] & 0x40000000) != 0))
+        if ((s1 == 0 && (old_bignum_digits(c)[i-1] & 0x40000000) == 0) ||
+            (s1 == -1 && (old_bignum_digits(c)[i-1] & 0x40000000) != 0))
         {   // shrink the number
             numhdr(c) = numhdr(c) - pack_hdrlength(1L);
-            if (s1 == -1) bignum_digits(c)[i-1] |= 0x80000000;
+            if (s1 == -1) old_bignum_digits(c)[i-1] |= 0x80000000;
 // Now sometimes the shrinkage will leave a padding word, sometimes it
 // will really allow me to save space. As a jolly joke with a 64-bit
 // system I need padding if there have been an odd number of (32-bit)
@@ -1190,24 +1190,24 @@ inline LispObject plus_i_b(LispObject a1, LispObject a2)
 // data words.
             if ((SIXTY_FOUR_BIT && ((i & 1) != 0)) ||
                 (!SIXTY_FOUR_BIT && ((i & 1) == 0)))
-            {   bignum_digits(c)[i] = 0;   // leave the unused word tidy
+            {   old_bignum_digits(c)[i] = 0;   // leave the unused word tidy
                 return c;
             }
 // Having shrunk the number I am leaving a doubleword of unallocated space
 // in the heap.  Dump a header word into it to make it look like an
 // 8-byte bignum since that will allow the garbage collector to handle it.
 // It I left it containing arbitrary junk I could wreck myself. The
-// make_bighdr(2L) makes a header for a number that fills 2 32-bit words
+// make_old_bighdr(2L) makes a header for a number that fills 2 32-bit words
 // in all.
 // AHAHA. With the "Late 2016" model garbage collector and preserve/restart
 // plus the "Early 2017" rework of mapstore() I believe there will never be
 // any linear scanning of active heap, and so this (minor) extra cost could
 // be avoided. I will leave it in here as a matter of being tidy as well as
 // against the possibility that future GC re-works require it!
-            *reinterpret_cast<Header *>(&bignum_digits(c)[i]) = make_bighdr(2L);
+            *reinterpret_cast<Header *>(&old_bignum_digits(c)[i]) = make_old_bighdr(2L);
             return c;
         }
-        bignum_digits(c)[i] = s1;  // length unchanged
+        old_bignum_digits(c)[i] = s1;  // length unchanged
         return c;
     }
 // Here the result is one word longer than the input-bignum.
@@ -1216,24 +1216,24 @@ inline LispObject plus_i_b(LispObject a1, LispObject a2)
 // things out to a multiple of 8 bytes.
     if ((SIXTY_FOUR_BIT && ((i & 1) == 0)) ||
         (!SIXTY_FOUR_BIT && ((i & 1) == 1)))
-    {   bignum_digits(c)[i++] = clear_top_bit(s1);
-        bignum_digits(c)[i] = top_bit_set(s1) ? -1 : 0;
+    {   old_bignum_digits(c)[i++] = clear_top_bit(s1);
+        old_bignum_digits(c)[i] = top_bit_set(s1) ? -1 : 0;
         numhdr(c) = numhdr(c) + pack_hdrlength(1L);
         return c;
     }
-    a2 = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, CELL+4+4*len);
+    a2 = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, CELL+4+4*len);
     for (size_t i=0; i<len-1; i++)
-        bignum_digits(a2)[i] = vbignum_digits(c)[i];
+        old_bignum_digits(a2)[i] = old_bignum_digits(c)[i];
 // I move the top digit across by hand since if the number is negative
 // I must lose its top bit
-    bignum_digits(a2)[i++] = clear_top_bit(s1);
+    old_bignum_digits(a2)[i++] = clear_top_bit(s1);
 // Now the one-word extension to the number
-    bignum_digits(a2)[i++] = top_bit_set(s1) ? -1 : 0;
+    old_bignum_digits(a2)[i++] = top_bit_set(s1) ? -1 : 0;
 // Finally because I know that I expanded into a new doubleword I should
 // tidy up the second word of the newly allocated pair. I know I added two
 // extra words because if I was just filling in the second of two existing
 // words I did not do not do the fresh get_basic_vector() here...
-    bignum_digits(a2)[i] = 0;
+    old_bignum_digits(a2)[i] = 0;
     return a2;
 }
 
@@ -1297,20 +1297,20 @@ LispObject lengthen_by_one_bit(LispObject a, int32_t msd)
     if ((len & 4) == 0)
     {   LispObject b;
         int32_t i;
-        b = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, len+4);
+        b = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, len+4);
         len = (len-CELL)/4;
         for (i=0; i<len; i++)
-            bignum_digits(b)[i] = clear_top_bit(bignum_digits(a)[i]);
-        bignum_digits(b)[len] = top_bit_set(msd) ? -1 : 0;
-        bignum_digits(b)[len+1] = 0;
+            old_bignum_digits(b)[i] = clear_top_bit(old_bignum_digits(a)[i]);
+        old_bignum_digits(b)[len] = top_bit_set(msd) ? -1 : 0;
+        old_bignum_digits(b)[len+1] = 0;
         return b;
     }
     else
 // .. whereas sometimes I have a spare word already available.
     {   numhdr(a) = numhdr(a) + pack_hdrlength(1L);
         len = (len-CELL)/4;
-        bignum_digits(a)[len-1] = clear_top_bit(bignum_digits(a)[len-1]);
-        bignum_digits(a)[len] = top_bit_set(msd) ? -1 : 0;
+        old_bignum_digits(a)[len-1] = clear_top_bit(old_bignum_digits(a)[len-1]);
+        old_bignum_digits(a)[len] = top_bit_set(msd) ? -1 : 0;
         return a;
     }
 }
@@ -1329,48 +1329,48 @@ inline LispObject plus_b_b(LispObject a, LispObject b)
 // two of them will not lead to signed arithmetic overflow!
     if (!SIXTY_FOUR_BIT && la == 1) // and hence b also has only 1 digit
         return make_lisp_integer32(
-            static_cast<int32_t>(bignum_digits(a)[0]) +
-            static_cast<int32_t>(bignum_digits(b)[0]));
+            static_cast<int32_t>(old_bignum_digits(a)[0]) +
+            static_cast<int32_t>(old_bignum_digits(b)[0]));
 // If the longer number is just 2 words I can convert both to int64_t.
     if (la == 2)
-    {   int64_t va = ASL(bignum_digits64(a, 1), 31) | bignum_digits(a)[0];
+    {   int64_t va = ASL(old_bignum_digits64(a, 1), 31) | old_bignum_digits(a)[0];
         int64_t vb = (!SIXTY_FOUR_BIT && lb == 1) ?
-                     bignum_digits64(b, 0) :
-                     ASL(bignum_digits64(b, 1), 31) | bignum_digits(b)[0];
+                     old_bignum_digits64(b, 0) :
+                     ASL(old_bignum_digits64(b, 1), 31) | old_bignum_digits(b)[0];
         return make_lisp_integer64(va + vb);
     }
 // Now at least one operand uses 3 words... I will do a general bignum add
 // which may sometimes be overkill, but ought to be safe.
-    LispObject c = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, 4*la+CELL);
+    LispObject c = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, 4*la+CELL);
     uint32_t carry = 0;
 // Add all but the top digit of b
     la--;
     lb--;
     size_t i;
     for (i=0; i<lb; i++)
-    {   carry = bignum_digits(a)[i] + bignum_digits(b)[i] +
+    {   carry = old_bignum_digits(a)[i] + old_bignum_digits(b)[i] +
                 (uint32_t)top_bit(carry);
-        bignum_digits(c)[i] = clear_top_bit(carry);
+        old_bignum_digits(c)[i] = clear_top_bit(carry);
     }
     int32_t s;
-    if (la == lb) s = bignum_digits(b)[i];
+    if (la == lb) s = old_bignum_digits(b)[i];
     else
 // If a is strictly longer than b I sign extend b here and add in as many
 // copies of 0 or -1 as needbe to get up to the length of a.
 // Note that the index "i" is left over from the previous loop...
-    {   s = (int32_t)bignum_digits(b)[i];
-        carry =  bignum_digits(a)[i] + (uint32_t)clear_top_bit(s) +
+    {   s = (int32_t)old_bignum_digits(b)[i];
+        carry =  old_bignum_digits(a)[i] + (uint32_t)clear_top_bit(s) +
                  (uint32_t)top_bit(carry);
-        bignum_digits(c)[i] = clear_top_bit(carry);
+        old_bignum_digits(c)[i] = clear_top_bit(carry);
         if (s < 0) s = -1;
         else s = 0;
         for (i++; i<la; i++)
-        {   carry = bignum_digits(a)[i] + (uint32_t)clear_top_bit(s) +
+        {   carry = old_bignum_digits(a)[i] + (uint32_t)clear_top_bit(s) +
                     (uint32_t)top_bit(carry);
-            bignum_digits(c)[i] = clear_top_bit(carry);
+            old_bignum_digits(c)[i] = clear_top_bit(carry);
         }
     }
-    carry = (int32_t)bignum_digits(a)[i] + (uint32_t)s +
+    carry = (int32_t)old_bignum_digits(a)[i] + (uint32_t)s +
             (uint32_t)top_bit(carry);
 // I need to know if the top digit leads to 31-bit signed overflow.
     if (!signed_overflow(carry))
@@ -1379,17 +1379,17 @@ inline LispObject plus_b_b(LispObject a, LispObject b)
 // shrink by any number of words, all the way down to a fixnum maybe.  Note
 // that I started with at least a 2-word bignum here.
         int32_t msd;
-        bignum_digits(c)[i] = carry;
+        old_bignum_digits(c)[i] = carry;
         if (carry == 0)
         {   size_t j = i-1;
-            while ((msd = bignum_digits(c)[j]) == 0 && j > 0) j--;
+            while ((msd = old_bignum_digits(c)[j]) == 0 && j > 0) j--;
             if (SIXTY_FOUR_BIT && j == 1)
-            {   int64_t s = ASL(bignum_digits64(c,1), 31) |
-                            bignum_digits(c)[0];
+            {   int64_t s = ASL(old_bignum_digits64(c,1), 31) |
+                            old_bignum_digits(c)[0];
                 if (valid_as_fixnum(s)) return fixnum_of_int(s);
             }
             else if (j == 0)
-            {   int32_t s = bignum_digits(c)[0];
+            {   int32_t s = old_bignum_digits(c)[0];
                 if (valid_as_fixnum(s)) return fixnum_of_int(s);
             }
 // ... but I may need a zero word on the front if the next word down
@@ -1417,23 +1417,23 @@ inline LispObject plus_b_b(LispObject a, LispObject b)
             }
 // I forge a header word to fill in the discarded space. This is no longer
 // vital, but it still feels the tidy thing to do.
-            if (i != j) *reinterpret_cast<Header *>(&bignum_digits(
-                        c)[j]) = make_bighdr(i - j);
+            if (i != j) *reinterpret_cast<Header *>(&old_bignum_digits(
+                        c)[j]) = make_old_bighdr(i - j);
             return c;
         }
 // Now do all the same sorts of things but this time for negative numbers.
         else if (carry == 0xffffffff)
         {   size_t j = i-1;
             msd = carry;    // in case j = 0
-            while ((msd = bignum_digits(c)[j]) == 0x7fffffff && j > 0) j--;
+            while ((msd = old_bignum_digits(c)[j]) == 0x7fffffff && j > 0) j--;
             if (SIXTY_FOUR_BIT && j == 1)
-            {   int64_t s = ASL(bignum_digits64(c,1) |
+            {   int64_t s = ASL(old_bignum_digits64(c,1) |
                                 INT64_C(0xffffffff80000000), 31) |
-                            bignum_digits(c)[0];
+                            old_bignum_digits(c)[0];
                 if (valid_as_fixnum(s)) return fixnum_of_int(s);
             }
             else if (j == 0)
-            {   int32_t s = bignum_digits(c)[0] | 0x80000000;
+            {   int32_t s = old_bignum_digits(c)[0] | 0x80000000;
                 if (valid_as_fixnum(s)) return fixnum_of_int(s);
             }
             if ((msd & 0x40000000) == 0)
@@ -1442,14 +1442,14 @@ inline LispObject plus_b_b(LispObject a, LispObject b)
             }
             if ((SIXTY_FOUR_BIT && (j == i-1) && ((i & 1) != 0)) ||
                 (!SIXTY_FOUR_BIT && (j == i-1) && ((i & 1) == 0)))
-            {   bignum_digits(c)[i] = 0;
-                bignum_digits(c)[i-1] |= ~0x7fffffff;
+            {   old_bignum_digits(c)[i] = 0;
+                old_bignum_digits(c)[i-1] |= ~0x7fffffff;
                 numhdr(c) = numhdr(c) - pack_hdrlength(1);
                 return c;
             }
             numhdr(c) = numhdr(c) - pack_hdrlength(i - j);
-            bignum_digits(c)[j+1] = 0;
-            bignum_digits(c)[j] |= ~0x7fffffff;
+            old_bignum_digits(c)[j+1] = 0;
+            old_bignum_digits(c)[j] |= ~0x7fffffff;
             if (SIXTY_FOUR_BIT)
             {   i = (i+2) & ~1;
                 j = (j+2) & ~1;     // Round up to odd index
@@ -1458,14 +1458,14 @@ inline LispObject plus_b_b(LispObject a, LispObject b)
             {   i = (i+1) | 1;
                 j = (j+1) | 1;     // Round up to odd index
             }
-            if (i != j) *reinterpret_cast<Header *>(&bignum_digits(
-                        c)[j]) = make_bighdr(i - j);
+            if (i != j) *reinterpret_cast<Header *>(&old_bignum_digits(
+                        c)[j]) = make_old_bighdr(i - j);
             return c;
         }
         return c;
     }
     else
-    {   bignum_digits(c)[i] = carry;
+    {   old_bignum_digits(c)[i] = carry;
         return lengthen_by_one_bit(c, carry);
     }
 }
@@ -2129,31 +2129,31 @@ static FLOAT_128 bignum_to_float128(LispObject v, int32_t h, int *xp)
 // rather than down...
 {   int32_t n = (h-CELL-4)/4;  // Last index into the data
     int x = 31*static_cast<int>(n);
-    int32_t msd = (int32_t)bignum_digits(v)[n];
+    int32_t msd = (int32_t)old_bignum_digits(v)[n];
 // NB signed conversion on next line
     FLOAT_128 r, w1, w2;
     r = (FLOAT_128)(msd);
     switch (n)
     {   default:        // for very big numbers combine in 5 digits
-            w1 = (FLOAT_128)bignum_digits(v)[--n];
+            w1 = (FLOAT_128)old_bignum_digits(v)[--n];
             w2 = f128_TWO_31*r;
             r = w1+w2;
             x -= 31;
         // drop through
         case 3:
-            w1 = (FLOAT_128)bignum_digits(v)[--n];
+            w1 = (FLOAT_128)old_bignum_digits(v)[--n];
             w2 = f128_TWO_31*r;
             r = w1+w2;
             x -= 31;
         // drop through
         case 2:
-            w1 = (FLOAT_128)bignum_digits(v)[--n];
+            w1 = (FLOAT_128)old_bignum_digits(v)[--n];
             w2 = f128_TWO_31*r;
             r = w1+w2;
             x -= 31;
         // drop through
         case 1:
-            w1 = (FLOAT_128)bignum_digits(v)[--n];
+            w1 = (FLOAT_128)old_bignum_digits(v)[--n];
             w2 = f128_TWO_31*r;
             r = w1+w2;
             x -= 31;
@@ -2194,7 +2194,7 @@ FLOAT_128 float128_of_number(LispObject a)
         int x1;
         FLOAT_128 r1, r2;
         switch (type_of_header(h))
-        {   case TYPE_BIGNUM:
+        {   case TYPE_OLD_BIGNUM:
                 r1 = bignum_to_float128(a, length_of_header(h), &x1);
                 r1 = ldexp(r1, x1);
                 return r1;

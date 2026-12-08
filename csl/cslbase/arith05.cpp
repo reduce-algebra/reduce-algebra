@@ -66,7 +66,7 @@ void print_bignum(LispObject u, bool blankp, int nobreak)
         other_write_action(WRITE_GET_INFO+WRITE_GET_COLUMN, active_stream);
 #ifdef DEBUG
 // The next few lines are to help me track down bugs...
-    {   int32_t d1 = bignum_digits(u)[(len-4)/4];
+    {   int32_t d1 = old_bignum_digits(u)[(len-4)/4];
         if (!SIXTY_FOUR_BIT && len == 4)
         {   if (valid_as_fixnum(d1))
                 std::printf("[%.8lx should be fixnum]", static_cast<long>(d1));
@@ -75,18 +75,18 @@ void print_bignum(LispObject u, bool blankp, int nobreak)
         }
         else if (SIXTY_FOUR_BIT && len == 4)
             std::printf("[%.8lx should be a fixnum]",
-                        static_cast<long>(bignum_digits(u)[0]));
+                        static_cast<long>(old_bignum_digits(u)[0]));
         if (SIXTY_FOUR_BIT && len == 8)
-        {   int64_t v = ASL(bignum_digits64(u, 1), 31) +
-                        bignum_digits(u)[0];
+        {   int64_t v = ASL(old_bignum_digits64(u, 1), 31) +
+                        old_bignum_digits(u)[0];
             if (valid_as_fixnum(v))
                 std::printf("[%.8lx should be fixnum]", static_cast<long>(d1));
-            if (signed_overflow(bignum_digits(u)[1]))
+            if (signed_overflow(old_bignum_digits(u)[1]))
                 std::printf("[%.8lx:%.8lx needs 3 words]",
-                            static_cast<long>(d1), static_cast<long>(bignum_digits(u)[0]));
+                            static_cast<long>(d1), static_cast<long>(old_bignum_digits(u)[0]));
         }
         else
-        {   int32_t d0 = bignum_digits(u)[(len-8)/4];
+        {   int32_t d0 = old_bignum_digits(u)[(len-8)/4];
             if (signed_overflow(d1)) std::printf("[needs more words]");
             else if (d1 == 0 && (d0 & 0x40000000) == 0) std::printf("[shrink]");
             else if (d1 == -1 &&(d0 & 0x40000000) != 0) std::printf("[shrink]");
@@ -101,7 +101,7 @@ void print_bignum(LispObject u, bool blankp, int nobreak)
 // and so I will leave it alone for now...
     switch (len)
     {   case 4:         // one word bignum - especially easy!
-        {   int32_t dig0 = bignum_digits(u)[0];
+        {   int32_t dig0 = old_bignum_digits(u)[0];
             uint32_t dig = dig0;
             int i = 0;
             if (dig0 < 0) dig = -dig0;
@@ -127,7 +127,7 @@ void print_bignum(LispObject u, bool blankp, int nobreak)
         {
 // I could (and probably should) re-work this to use int64_t... but I have
 // other priorities for now!
-            uint32_t d0 = bignum_digits(u)[0], d1 = bignum_digits(u)[1];
+            uint32_t d0 = old_bignum_digits(u)[0], d1 = old_bignum_digits(u)[1];
             uint32_t d0high, d0low, w;
             uint32_t p0, p1, p2;
             bool negativep = false;
@@ -205,22 +205,23 @@ void print_bignum(LispObject u, bool blankp, int nobreak)
 // of about 1.037, so the 10% expansion I allow for in len1 above should
 // keep me safe.
         len1 = (size_t)doubleword_align_up((uintptr_t)len1);
-        w = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, len1);
+        w = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, len1);
     }
     bool sign = false;
     size_t len2;
     len = len/4;
     len1 = (len1-CELL)/4;
-    if (((int32_t)bignum_digits(u)[len-1]) >= 0)
-        for (i=0; i<len; i++) bignum_digits(w)[i] = vbignum_digits(u)[i];
+    if (((int32_t)old_bignum_digits(u)[len-1]) >= 0)
+        for (i=0; i<len; i++)
+            old_bignum_digits(w)[i] = old_bignum_digits(u)[i];
     else
     {   int32_t carry = -1;
         sign = true;
         for (i=0; i<len; i++)
             // negate the number so I am working with a +ve value
-        {   carry = ADD32(clear_top_bit(~bignum_digits(u)[i]),
+        {   carry = ADD32(clear_top_bit(~old_bignum_digits(u)[i]),
                           top_bit(carry));
-            bignum_digits(w)[i] = clear_top_bit(carry);
+            old_bignum_digits(w)[i] = clear_top_bit(carry);
         }
     }
     len2 = len1;
@@ -235,16 +236,16 @@ void print_bignum(LispObject u, bool blankp, int nobreak)
             respond_to_stack_event();
         // divide by 10^9 to obtain remainder
         for (k=len-1; k>=0; k--)
-            Ddiv10_9(carry, bignum_digits(w)[k],
-                     carry, bignum_digits(w)[k]);
-        if (bignum_digits(w)[len-1] == 0) len--;
-        bignum_digits(w)[--len2] = carry; // 9 digits in decimal format
+            Ddiv10_9(carry, old_bignum_digits(w)[k],
+                     carry, old_bignum_digits(w)[k]);
+        if (old_bignum_digits(w)[len-1] == 0) len--;
+        old_bignum_digits(w)[--len2] = carry; // 9 digits in decimal format
     }
     {   uint32_t dig;
         int i;
         size_t len;
-        if (bignum_digits(w)[0] == 0) dig = bignum_digits(w)[len2++];
-        else dig = bignum_digits(w)[0];
+        if (old_bignum_digits(w)[0] == 0) dig = old_bignum_digits(w)[len2++];
+        else dig = old_bignum_digits(w)[0];
         i = 0;
         do
         {   int32_t nxt = dig % 10;
@@ -265,7 +266,7 @@ void print_bignum(LispObject u, bool blankp, int nobreak)
         while (--i >= 0) putc_stream(my_buff[i], active_stream);
     }
     while (len2 < len1)
-    {   uint32_t dig = bignum_digits(w)[len2++];
+    {   uint32_t dig = old_bignum_digits(w)[len2++];
         int i;
         for (i=8; i>=0; i--)
         {   int32_t nxt = dig % 10;
@@ -311,7 +312,7 @@ void print_bighexoctbin(LispObject u, int radix, int width,
 // and getting the general width control correct is messier than I had
 // hoped (which is why I had not done it before!). At present I will not
 // treat negative numbers nicely!
-    int32_t top = signed_bignum_digit(u, n);
+    int32_t top = signed_old_bignum_digit(u, n);
     switch (radix==16 && top>0 ? n : -1)
     {   char buff[64];
         default:
@@ -319,18 +320,18 @@ void print_bighexoctbin(LispObject u, int radix, int width,
         case 2:
 // Here the value is 3 32-bit digits.
             if (top > 3 || top < -4) break;
-            v |= static_cast<uint64_t>(bignum_digits(u)[2])<<62;
-            v |= static_cast<uint64_t>(bignum_digits(u)[1])<<31;
-            v |= bignum_digits(u)[0];
+            v |= static_cast<uint64_t>(old_bignum_digits(u)[2])<<62;
+            v |= static_cast<uint64_t>(old_bignum_digits(u)[1])<<31;
+            v |= old_bignum_digits(u)[0];
             goto v_set;
         case 1:
             if (top<0) v |= 0xc000000000000000;
-            v |= static_cast<uint64_t>(bignum_digits(u)[1])<<31;
-            v |= bignum_digits(u)[0];
+            v |= static_cast<uint64_t>(old_bignum_digits(u)[1])<<31;
+            v |= old_bignum_digits(u)[0];
             goto v_set;
         case 0:
             if (top<0) v |= 0xffffffff00000000;
-            v |= bignum_digits(u)[0];
+            v |= old_bignum_digits(u)[0];
         v_set:
             if (top<0 && width>2) width -= 2;
             int len = std::snprintf(buff, sizeof(buff), "%.*" PRIx64,
@@ -375,7 +376,7 @@ void print_bighexoctbin(LispObject u, int radix, int width,
 // extra leading digit so as to make up to an integral multiple of 3 or 4
 // bits in all when I am printing base 8 or 16.  The variable (len) now tells
 // me how many digits remain to be printed.
-    if ((int32_t)bignum_digits(u)[n] < 0)
+    if ((int32_t)old_bignum_digits(u)[n] < 0)
     {   sign = true;
         len+=2;    // Allow extra length for sign marker and initial f/7/1
         if (radix == 16) flag = 0xf;
@@ -405,7 +406,7 @@ void print_bighexoctbin(LispObject u, int radix, int width,
             bits -= 1;
         }
         if (bits < 0)     // there had not been enough buffered bits
-        {   b = bignum_digits(u)[n] << 1;
+        {   b = old_bignum_digits(u)[n] << 1;
             n--;
             a |= b >> (32+bits);
             b = b << (-bits);

@@ -63,7 +63,7 @@ LispObject integerp(LispObject p)
 #ifdef ARITHLIB
         is_new_bignum(p)) return lisp_true;
 #else // ARITHLIB
-        is_bignum(p)) return lisp_true;
+        is_old_bignum(p)) return lisp_true;
 #endif
     else return nil;
 }
@@ -658,7 +658,7 @@ LispObject Lfixp(LispObject env, LispObject a)
 #ifdef ARITHLIB
         if (type_of_header(h) == TYPE_NEW_BIGNUM) return lisp_true;
 #endif // ARITHLIB
-        if (type_of_header(h) == TYPE_BIGNUM) return lisp_true;
+        if (type_of_header(h) == TYPE_OLD_BIGNUM) return lisp_true;
         else return nil;
     }
     else return nil;
@@ -725,7 +725,7 @@ LispObject Lrationalp(LispObject env, LispObject a)
     return Lispify_predicate(
                is_fixnum(a) ||
                (is_numbers(a) &&
-                (is_bignum(a) || is_ratio(a))));
+                (is_old_bignum(a) || is_ratio(a))));
 }
 
 LispObject Lcomplexp(LispObject env, LispObject a)
@@ -2061,10 +2061,10 @@ LispObject Lrepresentation2(LispObject env, LispObject a, LispObject b)
     {   if (b != nil)
         {   if (!is_fixnum(b))
                 trace_printf("R = %.16" PRIx64 " ", (uint64_t)a);
-            if (is_numbers(a) && is_bignum(a))
+            if (is_numbers(a) && is_old_bignum(a))
             {   size_t len = (length_of_header(numhdr(a))-CELL)/4;
                 for (size_t i=len; i>0; i--)
-                    trace_printf("%.8x ", (uint32_t)bignum_digits(a)[i-1]);
+                    trace_printf("%.8x ", (uint32_t)old_bignum_digits(a)[i-1]);
             }
             if (is_new_bignum(a))
             {   size_t len = (length_of_header(numhdr(a))-8)/8;
@@ -2086,10 +2086,10 @@ LispObject Lrepresentation2(LispObject env, LispObject a, LispObject b)
         {   if (!is_fixnum(b))
                 trace_printf("R = %.8lx ", static_cast<long>(
                                  static_cast<uint32_t>(a)));
-            if (is_numbers(a) && is_bignum(a))
+            if (is_numbers(a) && is_old_bignum(a))
             {   size_t len = (length_of_header(numhdr(a))-CELL)/4;
                 for (size_t i=len; i>0; i--)
-                    trace_printf("%.8x ", (uint32_t)bignum_digits(a)[i-1]);
+                    trace_printf("%.8x ", (uint32_t)old_bignum_digits(a)[i-1]);
             }
             trace_printf("\n");
         }
@@ -2360,7 +2360,7 @@ static bool dumparg(int i, LispObject type, LispObject value)
         i64args[i] = sixty_four_bits(value);
         return false;
     }
-    else if ((type == nil && (is_fixnum(value) || is_bignum(value))) ||
+    else if ((type == nil && (is_fixnum(value) || is_old_bignum(value))) ||
              (len==5 && std::strncmp(w, "int32", 5)==0) ||
              (sizeof(long)==4 && len==4 && std::strncmp(w, "long", 4)==0) ||
              (sizeof(size_t)==4 && len==4 && std::strncmp(w, "size", 4)==0) ||

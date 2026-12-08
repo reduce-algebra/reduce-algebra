@@ -158,9 +158,9 @@ LispObject Lmsd(LispObject, LispObject a)
     if (is_fixnum(a)) top = int_of_fixnum(a);
     else if (is_numbers(a))
     {   Header h = numhdr(a);
-        if (!is_bignum_header(h)) return aerror("bad arg for msd", a);
+        if (!is_old_bignum_header(h)) return aerror("bad arg for msd", a);
         r = (length_of_header(h)-CELL)/4 - 1;
-        top = (int32_t)bignum_digits(a)[r];
+        top = (int32_t)old_bignum_digits(a)[r];
         r = 31*r;
     }
     else return aerror("bad arg for msd", a);
@@ -215,8 +215,8 @@ LispObject Llsd(LispObject, LispObject a)
     }
     else if (is_numbers(a))
     {   Header h = numhdr(a);
-        if (!is_bignum_header(h)) return aerror("bad arg for lsd", a);
-        while ((top = (int32_t)bignum_digits(a)[r]) == 0) r++;
+        if (!is_old_bignum_header(h)) return aerror("bad arg for lsd", a);
+        while ((top = (int32_t)old_bignum_digits(a)[r]) == 0) r++;
         r = 31*r;
     }
     else return aerror("bad arg for lsd", a);
@@ -260,12 +260,12 @@ LispObject Linorm(LispObject env, LispObject a, LispObject k)
     }
     else if (is_numbers(a))
     {   Header h = numhdr(a);
-        if (!is_bignum_header(h)) return aerror("bad arg for inorm", a);
+        if (!is_old_bignum_header(h)) return aerror("bad arg for inorm", a);
         rtop = (length_of_header(h)-CELL)/4 - 1;
-        top = (int32_t)bignum_digits(a)[rtop];
+        top = (int32_t)old_bignum_digits(a)[rtop];
         was_negative = (top < 0);
         rtop = 31*rtop;
-        while ((bottom = bignum_digits(a)[rbottom]) == 0) rbottom++;
+        while ((bottom = old_bignum_digits(a)[rbottom]) == 0) rbottom++;
         rbottom = 31*rbottom;
     }
     else return aerror("bad arg for inorm", a);
@@ -350,7 +350,7 @@ LispObject Linorm(LispObject env, LispObject a, LispObject k)
         else
         {   size_t wk1 = (kk-1) / 31, bk1 = (kk-1) % 31;
             intptr_t bit = ((intptr_t)1) << bk1;
-            round_up = ((bit & bignum_digits(a)[wk1]) != 0);
+            round_up = ((bit & old_bignum_digits(a)[wk1]) != 0);
             if (was_negative) round_up = !round_up;
         }
 // Now I need to find out how much I will need to shift AFTER rounding
@@ -362,7 +362,7 @@ LispObject Linorm(LispObject env, LispObject a, LispObject k)
         if (was_negative == round_up)
         {   for (;;)
             {   intptr_t bit = ((int32_t)1) << bk;
-                if ((bignum_digits(a)[wk] & bit) != 0) break;
+                if ((old_bignum_digits(a)[wk] & bit) != 0) break;
                 kk++;
                 bk++;
                 if (bk == 31) bk = 0, wk++;
@@ -374,7 +374,7 @@ LispObject Linorm(LispObject env, LispObject a, LispObject k)
 // will be promoted into a 1 achieve the rounding I need.
         {   for (;;)
             {   intptr_t bit = ((intptr_t)1) << bk;
-                if ((bignum_digits(a)[wk] & bit) == 0) break;
+                if ((old_bignum_digits(a)[wk] & bit) == 0) break;
                 kk++;
                 bk++;
                 if (bk == 31) bk = 0, wk++;
@@ -387,7 +387,7 @@ LispObject Linorm(LispObject env, LispObject a, LispObject k)
 // numbers and rounding off - at all reduces to just forcing the bottom bit
 // of the result I compute here to be a 1!
         if (is_fixnum(a)) a |= 0x10;
-        else bignum_digits(a)[0] |= 1;
+        else old_bignum_digits(a)[0] |= 1;
     }
     a = cons(a, fixnum_of_int(kk));
     return a;
@@ -669,8 +669,8 @@ LispObject Levenp(LispObject env, LispObject a)
 {   SingleValued fn;
     if (is_fixnum(a))
         return ((int32_t)a & 0x10) == 0 ? lisp_true : nil;
-    else if (is_numbers(a) && is_bignum(a))
-        return (bignum_digits(a)[0] & 1) == 0 ? lisp_true : nil;
+    else if (is_numbers(a) && is_old_bignum(a))
+        return (old_bignum_digits(a)[0] & 1) == 0 ? lisp_true : nil;
     return aerror("bad arg for evenp", a);
 }
 
@@ -678,8 +678,8 @@ LispObject Loddp(LispObject env, LispObject a)
 {   SingleValued fn;
     if (is_fixnum(a))
         return ((int32_t)a & 0x10) != 0 ? lisp_true : nil;
-    else if (is_numbers(a) && is_bignum(a))
-        return (bignum_digits(a)[0] & 1) != 0 ? lisp_true : nil;
+    else if (is_numbers(a) && is_old_bignum(a))
+        return (old_bignum_digits(a)[0] & 1) != 0 ? lisp_true : nil;
     return aerror("bad arg for oddp", a);
 }
 
@@ -1178,38 +1178,38 @@ LispObject Lrandom_2(LispObject env, LispObject a, LispObject bb)
     {   int32_t len, len1, msd;
         uint32_t w, w1;
         LispObject r;
-        if (!is_bignum(a)) return aerror("random-number", a);
+        if (!is_old_bignum(a)) return aerror("random-number", a);
         len = bignum_length(a);
-        {   r = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, len);
+        {   r = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, len);
         }
         len1 = (len-CELL)/4-1;
     restart:
         len = len1;
-        msd = bignum_digits(a)[len];
+        msd = old_bignum_digits(a)[len];
         if (msd < 0) return aerror("negative arg for random"); // -ve arg
         if (msd == 0)
-        {   bignum_digits(r)[len] = 0;
+        {   old_bignum_digits(r)[len] = 0;
             len--;
-            msd = bignum_digits(a)[len];
+            msd = old_bignum_digits(a)[len];
         }
         for (;;)
         {   w = (0xffffffffU/((uint32_t)msd+1U))*((uint32_t)msd+1U);
             do w1 = (uint32_t)Crand();
             while (w1 >= w);
             w1 = w1%((uint32_t)msd+1U);
-            bignum_digits(r)[len] = w1;
+            old_bignum_digits(r)[len] = w1;
             if ((int32_t)w1 != msd) break;
 // The loop to restart on the next line is when the random value I
 // have built up word by word ends up being equal to the input number - I
 // will discard it and start again in that case.
             if (len == 0) goto restart;
             len--;
-            msd = bignum_digits(a)[len];
+            msd = old_bignum_digits(a)[len];
         }
 // having got some leading digits properly set up I can fill in the rest
 // as totally independent bit-patterns.
         for (len--; len>=0; len--)
-            bignum_digits(r)[len] = ((uint32_t)Crand())>>1;
+            old_bignum_digits(r)[len] = ((uint32_t)Crand())>>1;
         a = shrink_bignum(r, len1);
         return a;
     }
@@ -1283,38 +1283,38 @@ LispObject Lrandom_1(LispObject env, LispObject a)
     {   int32_t len, len1, msd;
         uint32_t w, w1;
         LispObject r;
-        if (!is_bignum(a)) return aerror("random-number", a);
+        if (!is_old_bignum(a)) return aerror("random-number", a);
         len = bignum_length(a);
-        {   r = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, len);
+        {   r = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, len);
         }
         len1 = (len-CELL)/4-1;
     restart:
         len = len1;
-        msd = bignum_digits(a)[len];
+        msd = old_bignum_digits(a)[len];
         if (msd < 0) return aerror("negative arg for random"); // -ve arg
         if (msd == 0)
-        {   bignum_digits(r)[len] = 0;
+        {   old_bignum_digits(r)[len] = 0;
             len--;
-            msd = bignum_digits(a)[len];
+            msd = old_bignum_digits(a)[len];
         }
         for (;;)
         {   w = (0xffffffffU/((uint32_t)msd+1U))*((uint32_t)msd+1U);
             do w1 = (uint32_t)Crand();
             while (w1 >= w);
             w1 = w1%((uint32_t)msd+1U);
-            bignum_digits(r)[len] = w1;
+            old_bignum_digits(r)[len] = w1;
             if ((int32_t)w1 != msd) break;
 // The loop to restart on the next line is when the random value I
 // have built up word by word ends up being equal to the input number - I
 // will discard it and start again in that case.
             if (len == 0) goto restart;
             len--;
-            msd = bignum_digits(a)[len];
+            msd = old_bignum_digits(a)[len];
         }
 // having got some leading digits properly set up I can fill in the rest
 // as totally independent bit-patterns.
         for (len--; len>=0; len--)
-            bignum_digits(r)[len] = ((uint32_t)Crand())>>1;
+            old_bignum_digits(r)[len] = ((uint32_t)Crand())>>1;
         return shrink_bignum(r, len1);
     }
     if (is_bfloat(a))
@@ -1401,30 +1401,30 @@ LispObject pack_md5_result(uint32_t v0, uint32_t v1, uint32_t v2, uint32_t v3)
     else if (v3 != 0 || (v2 & 0x40000000) != 0) len = CELL+16;
     else if (v2 != 0 || (v1 & 0x40000000) != 0) len = CELL+12;
     else my_abort();  // All smaller cases were filtered earlier!
-    r = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, len);
+    r = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, len);
     if (SIXTY_FOUR_BIT)
     {   switch (len)
         {   case CELL+20:
-                bignum_digits(r)[5] = 0;  // zeros out padding word as necessary
-                bignum_digits(r)[4] = v4;
+                old_bignum_digits(r)[5] = 0;  // zeros out padding word as necessary
+                old_bignum_digits(r)[4] = v4;
             case CELL+16:
             case CELL+12:
-                bignum_digits(r)[3] = v3;
-                bignum_digits(r)[2] = v2;
-                bignum_digits(r)[1] = v1;
-                bignum_digits(r)[0] = v0;
+                old_bignum_digits(r)[3] = v3;
+                old_bignum_digits(r)[2] = v2;
+                old_bignum_digits(r)[1] = v1;
+                old_bignum_digits(r)[0] = v0;
         }
     }
     else
     {   switch (len)
         {   case CELL+20:
             case CELL+16:
-                bignum_digits(r)[4] = v4; // zeros out padding word as necessary
-                bignum_digits(r)[3] = v3;
+                old_bignum_digits(r)[4] = v4; // zeros out padding word as necessary
+                old_bignum_digits(r)[3] = v3;
             case CELL+12:
-                bignum_digits(r)[2] = v2;
-                bignum_digits(r)[1] = v1;
-                bignum_digits(r)[0] = v0;
+                old_bignum_digits(r)[2] = v2;
+                old_bignum_digits(r)[1] = v1;
+                old_bignum_digits(r)[0] = v0;
         }
     }
     return r;
@@ -1459,7 +1459,7 @@ LispObject Lmd5(LispObject env, LispObject a)
         CSL_MD5_Init();
         CSL_MD5_Update(md, 8);
     }
-    else if (is_numbers(a) && is_bignum_header(numhdr(a)))
+    else if (is_numbers(a) && is_old_bignum_header(numhdr(a)))
     {   len = length_of_header(numhdr(a));
         CSL_MD5_Init();
 #ifdef __cpp_lib_endian // C++20 feature. Needs #include <bit>.
@@ -1472,10 +1472,10 @@ LispObject Lmd5(LispObject env, LispObject a)
 #endif // __cpp_lib_endian
         if (littleEndian)
             CSL_MD5_Update(
-                reinterpret_cast<const unsigned char*>(&bignum_digits(a)[0]),
+                reinterpret_cast<const unsigned char*>(&old_bignum_digits(a)[0]),
                 len-CELL);
         else for (i=0; i<(len-CELL)/4; i++)
-        {   std::memcpy(md, &bignum_digits(a)[i], 4);
+        {   std::memcpy(md, &old_bignum_digits(a)[i], 4);
             int b = md[0]; md[0] = md[3]; md[3] = b;
             b = md[1]; md[1] = md[2]; md[2] = b;
             CSL_MD5_Update(md, 4);
@@ -1575,12 +1575,12 @@ LispObject Lmd60(LispObject env, LispObject a)
         CSL_MD5_Init();
         CSL_MD5_Update(md, 8);
     }
-    else if (is_numbers(a) && is_bignum_header(numhdr(a)))
+    else if (is_numbers(a) && is_old_bignum_header(numhdr(a)))
     {   len = length_of_header(numhdr(a));
         CSL_MD5_Init();
         for (i=CELL; i<len; i+=4)
         {   std::snprintf(reinterpret_cast<char *>(&md[0]), 16, "%.8x",
-                         (uint32_t)bignum_digits(a)[(i-CELL)/4]);
+                         (uint32_t)old_bignum_digits(a)[(i-CELL)/4]);
             CSL_MD5_Update(md, 8);
         }
     }

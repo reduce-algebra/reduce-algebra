@@ -102,7 +102,7 @@ static LispObject makenum(LispObject a, int32_t n)
         case TAG_NUMBERS:
         {   int32_t ha = type_of_header(numhdr(a));
             switch (ha)
-            {   case TYPE_BIGNUM:
+            {   case TYPE_OLD_BIGNUM:
                 case TYPE_NEW_BIGNUM:
                 case TYPE_RATNUM:
                     return fixnum_of_int(n);
@@ -150,13 +150,13 @@ static LispObject CSLpowi(LispObject a, uint64_t n)
     else if (n == 1) return a;
     else if ((n & 1) == 0)
     {   a = CSLpowi(a, n/2);
-        return Binary(Times, a, a);
+        return G<gTimes>(a, a);
     }
     else
     {   LispObject b;
         b = CSLpowi(a, n/2);
-        b = Binary(Times, b, b);
-        return Binary(Times, a, b);
+        b = G<gTimes>(b, b);
+        return G<gTimes>(a, b);
     }
 }
 
@@ -188,13 +188,13 @@ LispObject Nexpt(LispObject env, LispObject a, LispObject b)
                     else return fixnum_of_int(1);
             }
         }
-        else if (is_numbers(b) && is_bignum(b))
+        else if (is_numbers(b) && is_old_bignum(b))
         {   switch (int_of_fixnum(a))
             {   case 1:  return a;
-                case 0:  nn = bignum_digits(b)[(bignum_length(b)-CELL-4)/4];
+                case 0:  nn = old_bignum_digits(b)[(bignum_length(b)-CELL-4)/4];
                     if (nn <= 0) return aerror("expt", a, b);
                     else return a;
-                case -1: nn = bignum_digits(b)[0];
+                case -1: nn = old_bignum_digits(b)[0];
                     if (nn & 1) return a;
                     else return fixnum_of_int(1);
             }
@@ -209,8 +209,8 @@ LispObject Nexpt(LispObject env, LispObject a, LispObject b)
          imag_part(a) == fixnum_of_int(-1)))
     {   nn = -1;
         if (is_fixnum(b)) nn = int_of_fixnum(b) & 3;
-        else if (is_numbers(b) && is_bignum(b))
-            nn = bignum_digits(b)[0] & 3;
+        else if (is_numbers(b) && is_old_bignum(b))
+            nn = old_bignum_digits(b)[0] & 3;
         switch (nn)
         {   case 0:   return fixnum_of_int(1);
             case 2:   return fixnum_of_int(-1);
@@ -234,9 +234,9 @@ LispObject Nexpt(LispObject env, LispObject a, LispObject b)
 // I worry that if instead I compute (1.0/a)^n that rounding in computing
 // 1.0/a could be amplified unduly. But still that is what I do.
 #ifdef COMMON
-            a = Binary(CLQuotient, fixnum_of_int(1), a);
+            a = G<gCLQuotient>(fixnum_of_int(1), a);
 #else
-            a = Binary(Quotient, fixnum_of_int(1), a);
+            a = G<gQuotient>(fixnum_of_int(1), a);
 #endif
             a = CSLpowi(a, -nn);
         }
@@ -430,16 +430,14 @@ LispObject Nlog_2(LispObject env, LispObject a, LispObject b)
 {   SingleValued fn;
     a = Nlog(nil, a);
     b = Nlog(nil, b);
-    return Binary(Quotient, a, b);
+    return G<gQuotient>(a, b);
 }
-
-// hypotenuse is not done yet
 
 LispObject Nhypot(LispObject env, LispObject x, LispObject y)
 {   SingleValued fn;
 // This version does not avoid premature underfow or overflow when the
 // arguments are floating point.
-    x = Binary(Plus, Unary(Square, x), Unary(Square, y));
+    x = G<gPlus>(G<gSquare>(x), G<gSquare>(y));
     return Nsqrt(nil, x);
 }
 
@@ -458,7 +456,7 @@ LispObject Nisqrt(LispObject, LispObject a)
         case TAG_NUMBERS:
         {   int32_t ha = type_of_header(numhdr(a));
             switch (ha)
-            {   case TYPE_BIGNUM:
+            {   case TYPE_OLD_BIGNUM:
                 case TYPE_NEW_BIGNUM:
                     d = float_of_number(a);
                     break;
@@ -488,7 +486,7 @@ LispObject Nabsval(LispObject env, LispObject a)
         case TAG_NUMBERS:
         {   int32_t ha = type_of_header(numhdr(a));
             switch (ha)
-            {   case TYPE_BIGNUM:
+            {   case TYPE_OLD_BIGNUM:
                 case TYPE_RATNUM:
                 case TYPE_NEW_BIGNUM:
                     break;
@@ -513,7 +511,7 @@ LispObject Nabsval(LispObject env, LispObject a)
         default:
             return aerror("bad arg for abs",  a);
     }
-    if (BoolUnary(Minusp, a)) a = Unary(Minus, a);
+    if (G<gMinusp>(a)) a = G<gMinus>(a);
     return a;
 }
 
@@ -523,7 +521,7 @@ LispObject Nphase(LispObject env, LispObject a)
     double d;
     if (is_numbers(a) && is_complex(a))
         return Natan2(nil, imag_part(a), real_part(a));
-    s = BoolUnary(Minusp, a);
+    s = G<gMinusp>(a);
     if (s) d = -M_PI;
     else d = M_PI;
     a = make_boxfloat(d, WANT_DOUBLE_FLOAT);
@@ -540,7 +538,7 @@ LispObject Nsignum(LispObject env, LispObject a)
     z = Nzerop(nil, a);
     if (z != nil) return a;
     w = Nabsval(nil, a);
-    a = Binary(Quotient, a, w);
+    a = G<gQuotient>(a, w);
     return a;
 }
 
@@ -553,7 +551,7 @@ LispObject Ncis(LispObject, LispObject a)
 // it seems a bit gross to multiply by i by calling times2(), but
 // doing so avoids loads of messy type dispatch code here and
 // I am not over-worried about performance at this level (yet).
-    a = Binary(Times, a, ii);
+    a = G<gTimes>(a, ii);
     return Nexp(nil, a);
 }
 
@@ -584,7 +582,7 @@ static LispObject trigfn(unsigned int which_one, LispObject a)
         case TAG_NUMBERS:
         {   int32_t ha = type_of_header(numhdr(a));
             switch (ha)
-            {   case TYPE_BIGNUM:
+            {   case TYPE_OLD_BIGNUM:
                 case TYPE_NEW_BIGNUM:
                 case TYPE_RATNUM:
                     d = float_of_number(a);
