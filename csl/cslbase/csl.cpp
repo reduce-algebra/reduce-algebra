@@ -3861,7 +3861,7 @@ static LispObject PROC_standardise_printed_form(LispObject w)
     {   get_pname(w); // allocates gensym name if needed. Otherwise cheap!
         return w;
     }
-    else if (is_numbers(w) && is_bignum(w))
+    else if (is_numbers(w) && is_old_bignum(w))
     {   w = Lexplode(nil, w);        // Bignum to list of digits
         w = Llist_to_string(nil, w); // list to string
         return w;

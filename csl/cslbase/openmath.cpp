@@ -102,7 +102,7 @@ om_toDev(LispObject obj)
 {   OMdev dev;
 
     // DEBUG
-    if (!is_bignum(obj))
+    if (!is_old_bignum(obj))
     {   err_printf("[om_toDev] not a bignum!\n");
     }
     else
@@ -112,11 +112,11 @@ om_toDev(LispObject obj)
     }
     // END DEBUG
 
-    if (!is_bignum(obj))
+    if (!is_old_bignum(obj))
         return nullptr;
     else if (((bignum_length(obj) >> 2) - 1) != 1)
         return nullptr;
-    dev = (OMdev) ( bignum_digits(obj)[0] );
+    dev = (OMdev) ( old_bignum_digits(obj)[0] );
     return dev;
 }
 
@@ -191,19 +191,19 @@ om_toBigNumStr(LispObject num)
 
         switch (j)
         {   case 3:
-                val = (bignum_digits(num)[bdigit] >> boffset) & 0x7;
-                val |= ((bignum_digits(num)[bdigit+1] & 0x1) << 3);
+                val = (old_bignum_digits(num)[bdigit] >> boffset) & 0x7;
+                val |= ((old_bignum_digits(num)[bdigit+1] & 0x1) << 3);
                 break;
             case 2:
-                val = (bignum_digits(num)[bdigit] >> boffset) & 0x3;
-                val |= ((bignum_digits(num)[bdigit+1] & 0x3) << 2);
+                val = (old_bignum_digits(num)[bdigit] >> boffset) & 0x3;
+                val |= ((old_bignum_digits(num)[bdigit+1] & 0x3) << 2);
                 break;
             case 1:
-                val = (bignum_digits(num)[bdigit] >> boffset) & 0x1;
-                val |= ((bignum_digits(num)[bdigit+1] & 0x7) << 1);
+                val = (old_bignum_digits(num)[bdigit] >> boffset) & 0x1;
+                val |= ((old_bignum_digits(num)[bdigit+1] & 0x7) << 1);
                 break;
             default:
-                val = (bignum_digits(num)[bdigit] >> boffset) & 0xF;
+                val = (old_bignum_digits(num)[bdigit] >> boffset) & 0xF;
                 break;
         }
 
@@ -272,7 +272,7 @@ om_toConn(LispObject obj)
 {   OMconn conn;
 
     // DEBUG
-    if (!is_bignum(obj))
+    if (!is_old_bignum(obj))
     {   err_printf("[om_toConn] not a bignum!\n");
     }
     else
@@ -282,11 +282,11 @@ om_toConn(LispObject obj)
     }
     // END DEBUG
 
-    if (!is_bignum(obj))
+    if (!is_old_bignum(obj))
         return nullptr;
     else if (((bignum_length(obj) >> 2) - 1) != 1)
         return nullptr;
-    conn = (OMconn)(bignum_digits(obj)[0]);
+    conn = (OMconn)(old_bignum_digits(obj)[0]);
     return conn;
 }
 
@@ -308,10 +308,10 @@ om_toCString(LispObject obj)
 {   char **pstr = nullptr;
 
     // DEBUG
-    if (!is_bignum(obj) && !stringp(obj))
+    if (!is_old_bignum(obj) && !stringp(obj))
     {   err_printf("[om_toCString] not a bignum or a string!\n");
     }
-    else if (is_bignum(obj))
+    else if (is_old_bignum(obj))
     {   int blen = (bignum_length(obj) >> 2) - 1;
         if (blen != 1)
             err_printf("[om_toCString] bignum length is %d (should be 1)!\n",
@@ -319,12 +319,12 @@ om_toCString(LispObject obj)
     }
     // END DEBUG
 
-    if (!is_bignum(obj) && !stringp(obj))
+    if (!is_old_bignum(obj) && !stringp(obj))
         return nullptr;
-    else if (is_bignum(obj))
+    else if (is_old_bignum(obj))
     {   if (((bignum_length(obj) >> 2) - 1) != 1)
             return nullptr;
-        pstr = (char **)(bignum_digits(obj)[0]);
+        pstr = (char **)(old_bignum_digits(obj)[0]);
     }
     else
     {   char *tmp = nullptr;

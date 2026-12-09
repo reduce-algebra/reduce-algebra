@@ -15,6 +15,7 @@
 #                 do not run test when the .rlg file is missing
 #     --no-timeout
 #                 do not limit the time for test runs
+#     --nosmall   do not report time ratios for things that are very fast
 #     --rr        [private option for system debugging]
 #
 #
@@ -129,6 +130,7 @@ slow="no"
 fast="no"
 rr="no"
 jit="no"
+nosmall="no"
 
 # I allow any number of the keyword arguments in any order. I will pick
 # off and process arguments for so long as any are available. This will
@@ -138,6 +140,10 @@ jit="no"
 while test "$#" != 0
 do
   case "$1" in
+  --nosmall)
+    nosmall="yes"
+    shift
+    ;;
   --install)
     install="yes"
     shift
@@ -816,7 +822,8 @@ done
 # There is no merit in trying to do comparisons if only one system
 # had been tested, so I will detect and filter that case...
 # If the base absolute time was under 500ms I will tag the ratio with
-# a "?" as potentially unreliable.
+# a "?" as potentially unreliable. Well if "--X" was specified I will
+# leave blanks instead of the unreliable info.
 
 first=""
 more="no"
@@ -870,13 +877,21 @@ then
       ratio="?"
     fi
     reliable=""
-    if test "$base" -lt 500
+    percent="%"
+    if test "$base" -lt 300
     then
-      reliable="?"
+      if test "$nosmall" = "yes"
+      then
+        reliable=""
+        ratio=""
+        percent=""
+      else
+        reliable="?"
+      fi
     fi
     if test "$none" = "no"
     then
-      printf "${logdir%-times}:%8s " "$reliable$ratio%"
+      printf "${logdir%-times}:%8s " "$reliable$ratio$percent"
     fi
     none="no"
   done

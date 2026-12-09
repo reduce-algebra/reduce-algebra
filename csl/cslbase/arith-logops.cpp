@@ -132,7 +132,7 @@ LispObject Nlogbitp(LispObject env, LispObject a1, LispObject a2)
 
 LispObject Nlogtest(LispObject env, LispObject a1, LispObject a2)
 {   SingleValued fn;
-    return onebool(IBinary(Logand, a1, a2) != fixnum_of_int(0));
+    return onebool(G<gLogand>(a1, a2) != fixnum_of_int(0));
 }
 
 size_t Logcount::op(Fixnum a)
@@ -281,26 +281,26 @@ LispObject Ninorm(LispObject env, LispObject a, LispObject kk)
         return cons(fixnum_of_int(v), fixnum_of_int(lowBit));
     }
     else if (is_new_bignum(a))
-    {   bool negative = BoolUnary(Minusp, a);
-        if (negative) a = Unary(Minus, a);
-        int highPos = IUnary(IntegerLength, a);
+    {   bool negative = G<gMinusp>(a);
+        if (negative) a = G<gMinus>(a);
+        int highPos = G<gIntegerLength>(a);
 // The way this is coded will mean that bignum-storage will be allocate
 // for all sorts of intermediate results, and also that some needless
 // dispatch will be performed when values are already known to be
 // large or small. However it makes the code a LOT tidier than the
 // previous version!
         if (highPos > k)
-        {   LispObject roundBit = IBinary(LeftShift,
+        {   LispObject roundBit = G<gLeftShift>(
                                           fixnum_of_int(1),
                                           fixnum_of_int(highPos-k-1));
-            LispObject mask = Unary(Sub1,
-                IBinary(LeftShift, roundBit, fixnum_of_int(1)));
-            a = IBinary(Logand, Binary(Plus, a, roundBit),
-                                IUnary(Lognot, mask));
+            LispObject mask = G<gSub1>(
+                G<gLeftShift>(roundBit, fixnum_of_int(1)));
+            a = G<gLogand>(G<gPlus>(a, roundBit),
+                                G<gLognot>(mask));
         }
-        size_t lowBit = IUnary(LowBit, a) - 1;
-        a = IBinary(RightShift, a, fixnum_of_int(lowBit));
-        if (negative) a = Unary(Minus, a);
+        size_t lowBit = G<gLowBit>(a) - 1;
+        a = G<gRightShift>(a, fixnum_of_int(lowBit));
+        if (negative) a = G<gMinus>(a);
         return cons(a, fixnum_of_int(lowBit));
     }
     else return aerror("bad arg for inorm", a);
@@ -313,50 +313,50 @@ LispObject Nboole(LispObject env, LispObject op, LispObject a1, LispObject a2)
     {   case boole_clr:
             return fixnum_of_int(0);
         case boole_and:
-            r = IBinary(Logand, a1, a2);
+            r = G<gLogand>(a1, a2);
             break;
         case boole_andc2:
-            a2 = IUnary(Lognot, a2);
-            r = IBinary(Logand, a1, a2);
+            a2 = G<gLognot>(a2);
+            r = G<gLogand>(a1, a2);
             break;
         case boole_1:
             return a1;
         case boole_andc1:
-            a1 = IUnary(Lognot, a1);
-            r = IBinary(Logand, a1, a2);
+            a1 = G<gLognot>(a1);
+            r = G<gLogand>(a1, a2);
             break;
         case boole_2:
             return a2;
         case boole_xor:
-            r = IBinary(Logxor, a1, a2);
+            r = G<gLogxor>(a1, a2);
             break;
         case boole_ior:
-            r = IBinary(Logor, a1, a2);
+            r = G<gLogor>(a1, a2);
             break;
         case boole_nor:
-            a1 = IBinary(Logor, a1, a2);
-            r = IUnary(Lognot, a1);
+            a1 = G<gLogor>(a1, a2);
+            r = G<gLognot>(a1);
             break;
         case boole_eqv:
-            r = IBinary(Logeqv, a1, a2);
+            r = G<gLogeqv>(a1, a2);
             break;
         case boole_c2:
-            r = IUnary(Lognot, a2);
+            r = G<gLognot>(a2);
             break;
         case boole_orc2:
-            a2 = IUnary(Lognot, a2);
-            r = IBinary(Logor, a1, a2);
+            a2 = G<gLognot>(a2);
+            r = G<gLogor>(a1, a2);
             break;
         case boole_c1:
-            r = IUnary(Lognot, a1);
+            r = G<gLognot>(a1);
             break;
         case boole_orc1:
-            a1 = IUnary(Lognot, a1);
-            r = IBinary(Logor, a1, a2);
+            a1 = G<gLognot>(a1);
+            r = G<gLogor>(a1, a2);
             break;
         case boole_nand:
-            a1 = IBinary(Logand, a1, a2);
-            r = IUnary(Lognot, a1);
+            a1 = G<gLogand>(a1, a2);
+            r = G<gLognot>(a1);
             break;
         case boole_set:
             return fixnum_of_int(-1);
@@ -416,10 +416,10 @@ LispObject Nldb(LispObject env, LispObject bytespec, LispObject n)
     int size = (int_of_fixnum(bytespec)>>SIZE_SHIFT) & (SIZE_LIMIT-1);
     if (size == 0) return aerror("zero width field in ldb");
     int position = int_of_fixnum(bytespec) & (POSITION_LIMIT-1);
-    LispObject mask = Unary(Sub1, IBinary(LeftShift, fixnum_of_int(1),
+    LispObject mask = G<gSub1>(G<gLeftShift>(fixnum_of_int(1),
                                                      fixnum_of_int(size)));
-    return IBinary(Logand, 
-        IBinary(RightShift, n, fixnum_of_int(position)),
+    return G<gLogand>(
+        G<gRightShift>(n, fixnum_of_int(position)),
         mask);
 }
 
@@ -431,10 +431,10 @@ LispObject Nmask_field(LispObject env, LispObject bytespec, LispObject n)
     int size = (int_of_fixnum(bytespec)>>SIZE_SHIFT) & (SIZE_LIMIT-1);
     if (size == 0) return aerror("zero width field in ldb");
     int position = int_of_fixnum(bytespec) & (POSITION_LIMIT-1);
-    LispObject mask = Unary(Sub1, IBinary(LeftShift, fixnum_of_int(1),
+    LispObject mask = G<gSub1>(G<gLeftShift>(fixnum_of_int(1),
                                                      fixnum_of_int(size)));
-    return IBinary(Logand, n,
-        IBinary(LeftShift, mask, fixnum_of_int(position)));
+    return G<gLogand>(n,
+        G<gLeftShift>(mask, fixnum_of_int(position)));
 }
 
 LispObject Nldb_test(LispObject env, LispObject a1, LispObject a2)
@@ -454,12 +454,12 @@ LispObject Ndpb(LispObject env, LispObject newData,
     int size = (int_of_fixnum(bytespec)>>SIZE_SHIFT) & (SIZE_LIMIT-1);
     if (size == 0) return aerror("zero width field in ldb");
     int position = int_of_fixnum(bytespec) & (POSITION_LIMIT-1);
-    LispObject mask = Unary(Sub1, IBinary(LeftShift, fixnum_of_int(1),
+    LispObject mask = G<gSub1>(G<gLeftShift>(fixnum_of_int(1),
                                                      fixnum_of_int(size)));
-    mask = IBinary(LeftShift, mask, fixnum_of_int(position));
-    old = IBinary(Logand, old, IUnary(Lognot, mask));
-    old = IBinary(Logor, old,
-        IBinary(Logand, mask, IBinary(LeftShift, newData, fixnum_of_int(position))));
+    mask = G<gLeftShift>(mask, fixnum_of_int(position));
+    old = G<gLogand>(old, G<gLognot>(mask));
+    old = G<gLogor>(old,
+        G<gLogand>(mask, G<gLeftShift>(newData, fixnum_of_int(position))));
     return old;
 }
 
@@ -474,11 +474,11 @@ LispObject Ndeposit_field(LispObject env, LispObject newData,
     int size = (int_of_fixnum(bytespec)>>SIZE_SHIFT) & (SIZE_LIMIT-1);
     if (size == 0) return aerror("zero width field in ldb");
     int position = int_of_fixnum(bytespec) & (POSITION_LIMIT-1);
-    LispObject mask = Unary(Sub1, IBinary(LeftShift, fixnum_of_int(1),
+    LispObject mask = G<gSub1>(G<gLeftShift>(fixnum_of_int(1),
                                                      fixnum_of_int(size)));
-    mask = IBinary(LeftShift, mask, fixnum_of_int(position));
-    old = IBinary(Logand, old, IUnary(Lognot, mask));
-    old = IBinary(Logor, old, IBinary(Logand, mask, newData));
+    mask = G<gLeftShift>(mask, fixnum_of_int(position));
+    old = G<gLogand>(old, G<gLognot>(mask));
+    old = G<gLogor>(old, G<gLogand>(mask, newData));
     return old;
 }
 
@@ -494,20 +494,20 @@ LispObject Nlogand(LispObject env, LispObject a1)
 
 LispObject Nlogand(LispObject env, LispObject a1, LispObject a2)
 {   SingleValued fn;
-    return IBinary(Logand, a1, a2);
+    return G<gLogand>(a1, a2);
 }
 
 LispObject Nlogand(LispObject env, LispObject a1, LispObject a2, LispObject a3)
 {   SingleValued fn;
-    return IBinary(Logand, IBinary(Logand, a1, a2), a3);
+    return G<gLogand>(G<gLogand>(a1, a2), a3);
 }
 
 LispObject Nlogand(LispObject env, LispObject a1, LispObject a2,
                                    LispObject a3, LispObject a4plus)
 {   SingleValued fn;
-    LispObject w = IBinary(Logand, IBinary(Logand, a1, a2), a3);
+    LispObject w = G<gLogand>(G<gLogand>(a1, a2), a3);
     while (is_cons(a4plus))
-    {   w = IBinary(Logand, w, car(a4plus));
+    {   w = G<gLogand>(w, car(a4plus));
         a4plus = cdr(a4plus);
     }
     return w;
@@ -525,20 +525,20 @@ LispObject Nlogor(LispObject env, LispObject a1)
 
 LispObject Nlogor(LispObject env, LispObject a1, LispObject a2)
 {   SingleValued fn;
-    return IBinary(Logor, a1, a2);
+    return G<gLogor>(a1, a2);
 }
 
 LispObject Nlogor(LispObject env, LispObject a1, LispObject a2, LispObject a3)
 {   SingleValued fn;
-    return IBinary(Logor, IBinary(Logor, a1, a2), a3);
+    return G<gLogor>(G<gLogor>(a1, a2), a3);
 }
 
 LispObject Nlogor(LispObject env, LispObject a1, LispObject a2,
                                   LispObject a3, LispObject a4plus)
 {   SingleValued fn;
-    LispObject w = IBinary(Logor, IBinary(Logor, a1, a2), a3);
+    LispObject w = G<gLogor>(G<gLogor>(a1, a2), a3);
     while (is_cons(a4plus))
-    {   w = IBinary(Logor, w, car(a4plus));
+    {   w = G<gLogor>(w, car(a4plus));
         a4plus = cdr(a4plus);
     }
     return w;
@@ -557,20 +557,20 @@ LispObject Nlogxor(LispObject env, LispObject a1)
 LispObject Nlogxor(LispObject env, LispObject a1,
                           LispObject a2)
 {   SingleValued fn;
-    return IBinary(Logxor, a1, a2);
+    return G<gLogxor>(a1, a2);
 }
 
 LispObject Nlogxor(LispObject env, LispObject a1, LispObject a2, LispObject a3)
 {   SingleValued fn;
-    return IBinary(Logxor, IBinary(Logxor, a1, a2), a3);
+    return G<gLogxor>(G<gLogxor>(a1, a2), a3);
 }
 
 LispObject Nlogxor(LispObject env, LispObject a1, LispObject a2,
                                    LispObject a3, LispObject a4plus)
 {   SingleValued fn;
-    LispObject w = IBinary(Logxor, IBinary(Logxor, a1, a2), a3);
+    LispObject w = G<gLogxor>(G<gLogxor>(a1, a2), a3);
     while (is_cons(a4plus))
-    {   w = IBinary(Logxor, w, car(a4plus));
+    {   w = G<gLogxor>(w, car(a4plus));
         a4plus = cdr(a4plus);
     }
     return w;
@@ -589,20 +589,20 @@ LispObject Nlogeqv(LispObject env, LispObject a1)
 LispObject Nlogeqv(LispObject env, LispObject a1,
                           LispObject a2)
 {   SingleValued fn;
-    return IBinary(Logeqv, a1, a2);
+    return G<gLogeqv>(a1, a2);
 }
 
 LispObject Nlogeqv(LispObject env, LispObject a1, LispObject a2, LispObject a3)
 {   SingleValued fn;
-    return IBinary(Logeqv, IBinary(Logeqv, a1, a2), a3);
+    return G<gLogeqv>(G<gLogeqv>(a1, a2), a3);
 }
 
 LispObject Nlogeqv(LispObject env, LispObject a1, LispObject a2,
                                    LispObject a3, LispObject a4plus)
 {   SingleValued fn;
-    LispObject w = IBinary(Logeqv, IBinary(Logeqv, a1, a2), a3);
+    LispObject w = G<gLogeqv>(G<gLogeqv>(a1, a2), a3);
     while (is_cons(a4plus))
-    {   w = IBinary(Logeqv, w, car(a4plus));
+    {   w = G<gLogeqv>(w, car(a4plus));
         a4plus = cdr(a4plus);
     }
     return w;
@@ -610,27 +610,27 @@ LispObject Nlogeqv(LispObject env, LispObject a1, LispObject a2,
 
 LispObject Nlognot(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return IUnary(Lognot, a1);
+    return G<gLognot>(a1);
 }
 
 LispObject Nlsd(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return make_lisp_unsigned64(IUnary(LowBit, a1));
+    return make_lisp_unsigned64(G<gLowBit>(a1));
 }
 
 LispObject Nmsd(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return make_lisp_unsigned64(IUnary(IntegerLength, a1));
+    return make_lisp_unsigned64(G<gIntegerLength>(a1));
 }
 
 LispObject Nlogcount(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return make_lisp_unsigned64(IUnary(Logcount, a1));
+    return make_lisp_unsigned64(G<gLogCount>(a1));
 }
 
 LispObject Nleftshift(LispObject env, LispObject a1, LispObject a2)
 {   SingleValued fn;
-    return IBinary(LeftShift, a1, a2);
+    return G<gLeftShift>(a1, a2);
 }
 
 // The following divides by a power of 2 when shifting right so is not
@@ -638,16 +638,16 @@ LispObject Nleftshift(LispObject env, LispObject a1, LispObject a2)
 
 LispObject Nash1(LispObject env, LispObject a1, LispObject a2)
 {   SingleValued fn;
-    bool neg = BoolUnary(Minusp, a1);
-    if (neg) a1 = Unary(Minus, a1);   // Is this needed? @@@@@
-    a1 = IBinary(LeftShift, a1, a2);
-    if (neg) a1 = Unary(Minus, a1);
+    bool neg = G<gMinusp>(a1);
+    if (neg) a1 = G<gMinus>(a1);   // Is this needed? @@@@@
+    a1 = G<gLeftShift>(a1, a2);
+    if (neg) a1 = G<gMinus>(a1);
     return a1;
 }
 
 LispObject Nrightshift(LispObject env, LispObject a1, LispObject a2)
 {   SingleValued fn;
-    return IBinary(RightShift, a1, a2);
+    return G<gRightShift>(a1, a2);
 }
 
 LispObject Nilogand(LispObject env)
@@ -663,20 +663,20 @@ LispObject Nilogand(LispObject env, LispObject a1)
 LispObject Nilogand(LispObject env, LispObject a1,
                            LispObject a2)
 {   SingleValued fn;
-    return IBinary(Logand, a1, a2);
+    return G<gLogand>(a1, a2);
 }
 
 LispObject Nilogand(LispObject env, LispObject a1, LispObject a2, LispObject a3)
 {   SingleValued fn;
-    return IBinary(Logand, IBinary(Logand, a1, a2), a3);
+    return G<gLogand>(G<gLogand>(a1, a2), a3);
 }
 
 LispObject Nilogand(LispObject env, LispObject a1, LispObject a2,
                                     LispObject a3, LispObject a4plus)
 {   SingleValued fn;
-    LispObject w = IBinary(Logand, IBinary(Logand, a1, a2), a3);
+    LispObject w = G<gLogand>(G<gLogand>(a1, a2), a3);
     while (is_cons(a4plus))
-    {   w = IBinary(Logand, w, car(a4plus));
+    {   w = G<gLogand>(w, car(a4plus));
         a4plus = cdr(a4plus);
     }
     return w;
@@ -695,20 +695,20 @@ LispObject Nilogor(LispObject env, LispObject a1)
 LispObject Nilogor(LispObject env, LispObject a1,
                           LispObject a2)
 {   SingleValued fn;
-    return IBinary(Logor, a1, a2);
+    return G<gLogor>(a1, a2);
 }
 
 LispObject Nilogor(LispObject env, LispObject a1, LispObject a2, LispObject a3)
 {   SingleValued fn;
-    return IBinary(Logor, IBinary(Logor, a1, a2), a3);
+    return G<gLogor>(G<gLogor>(a1, a2), a3);
 }
 
 LispObject Nilogor(LispObject env, LispObject a1, LispObject a2,
                                    LispObject a3, LispObject a4plus)
 {   SingleValued fn;
-    LispObject w = IBinary(Logor, IBinary(Logor, a1, a2), a3);
+    LispObject w = G<gLogor>(G<gLogor>(a1, a2), a3);
     while (is_cons(a4plus))
-    {   w = IBinary(Logor, w, car(a4plus));
+    {   w = G<gLogor>(w, car(a4plus));
         a4plus = cdr(a4plus);
     }
     return w;
@@ -727,20 +727,20 @@ LispObject Nilogxor(LispObject env, LispObject a1)
 LispObject Nilogxor(LispObject env, LispObject a1,
                            LispObject a2)
 {   SingleValued fn;
-    return IBinary(Logxor, a1, a2);
+    return G<gLogxor>(a1, a2);
 }
 
 LispObject Nilogxor(LispObject env, LispObject a1, LispObject a2, LispObject a3)
 {   SingleValued fn;
-    return IBinary(Logxor, IBinary(Logxor, a1, a2), a3);
+    return G<gLogxor>(G<gLogxor>(a1, a2), a3);
 }
 
 LispObject Nilogxor(LispObject env, LispObject a1, LispObject a2,
                                     LispObject a3, LispObject a4plus)
 {   SingleValued fn;
-    LispObject w = IBinary(Logxor, IBinary(Logxor, a1, a2), a3);
+    LispObject w = G<gLogxor>(G<gLogxor>(a1, a2), a3);
     while (is_cons(a4plus))
-    {   w = IBinary(Logxor, w, car(a4plus));
+    {   w = G<gLogxor>(w, car(a4plus));
         a4plus = cdr(a4plus);
     }
     return w;
@@ -759,20 +759,20 @@ LispObject Nilogeqv(LispObject env, LispObject a1)
 LispObject Nilogeqv(LispObject env, LispObject a1,
                            LispObject a2)
 {   SingleValued fn;
-    return IBinary(Logeqv, a1, a2);
+    return G<gLogeqv>(a1, a2);
 }
 
 LispObject Nilogeqv(LispObject env, LispObject a1, LispObject a2, LispObject a3)
 {   SingleValued fn;
-    return IBinary(Logeqv, IBinary(Logeqv, a1, a2), a3);
+    return G<gLogeqv>(G<gLogeqv>(a1, a2), a3);
 }
 
 LispObject Nilogeqv(LispObject env, LispObject a1, LispObject a2,
                                     LispObject a3, LispObject a4plus)
 {   SingleValued fn;
-    LispObject w = IBinary(Logeqv, IBinary(Logeqv, a1, a2), a3);
+    LispObject w = G<gLogeqv>(G<gLogeqv>(a1, a2), a3);
     while (is_cons(a4plus))
-    {   w = IBinary(Logeqv, w, car(a4plus));
+    {   w = G<gLogeqv>(w, car(a4plus));
         a4plus = cdr(a4plus);
     }
     return w;
@@ -780,17 +780,17 @@ LispObject Nilogeqv(LispObject env, LispObject a1, LispObject a2,
 
 LispObject Nilognot(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return IUnary(Lognot, a1);
+    return G<gLognot>(a1);
 }
 
 LispObject Nileftshift(LispObject env, LispObject a1, LispObject a2)
 {   SingleValued fn;
-    return IBinary(LeftShift, a1, a2);
+    return G<gLeftShift>(a1, a2);
 }
 
 LispObject Nirightshift(LispObject env, LispObject a1, LispObject a2)
 {   SingleValued fn;
-    return IBinary(RightShift, a1, a2);
+    return G<gRightShift>(a1, a2);
 }
 
 } // end of namespace

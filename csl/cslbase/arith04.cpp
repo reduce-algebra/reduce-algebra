@@ -55,13 +55,13 @@ LispObject make_n_word_bignum(int32_t a2, uint32_t a1, uint32_t a0,
 // words at the end!
 //
 {   size_t i;
-    LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM,
+    LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM,
                                     CELL+4*n+12);
-    for (i=0; i<n; i++) bignum_digits(w)[i] = 0;
-    bignum_digits(w)[n] = a0;
-    bignum_digits(w)[n+1] = a1;
-    bignum_digits(w)[n+2] = a2;
-    if ((n & 1) != (SIXTY_FOUR_BIT ? 1 : 0)) bignum_digits(w)[n+3] = 0;
+    for (i=0; i<n; i++) old_bignum_digits(w)[i] = 0;
+    old_bignum_digits(w)[n] = a0;
+    old_bignum_digits(w)[n+1] = a1;
+    old_bignum_digits(w)[n+2] = a2;
+    if ((n & 1) != (SIXTY_FOUR_BIT ? 1 : 0)) old_bignum_digits(w)[n+3] = 0;
     return w;
 }
 
@@ -70,29 +70,29 @@ LispObject make_n_word_bignum(int32_t a2, uint32_t a1, uint32_t a0,
 LispObject make_n4_word_bignum(int32_t a3, uint32_t a2, uint32_t a1,
                                uint32_t a0, size_t n)
 {   size_t i;
-    LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM,
+    LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM,
                                     CELL+4*n+16);
-    for (i=0; i<n; i++) bignum_digits(w)[i] = 0;
-    bignum_digits(w)[n] = a0;
-    bignum_digits(w)[n+1] = a1;
-    bignum_digits(w)[n+2] = a2;
-    bignum_digits(w)[n+3] = a3;
-    if ((n & 1) != (SIXTY_FOUR_BIT ? 0 : 1)) bignum_digits(w)[n+4] = 0;
+    for (i=0; i<n; i++) old_bignum_digits(w)[i] = 0;
+    old_bignum_digits(w)[n] = a0;
+    old_bignum_digits(w)[n+1] = a1;
+    old_bignum_digits(w)[n+2] = a2;
+    old_bignum_digits(w)[n+3] = a3;
+    if ((n & 1) != (SIXTY_FOUR_BIT ? 0 : 1)) old_bignum_digits(w)[n+4] = 0;
     return w;
 }
 
 LispObject make_n5_word_bignum(int32_t a4, uint32_t a3, uint32_t a2,
                                uint32_t a1, uint32_t a0, size_t n)
 {   size_t i;
-    LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM,
+    LispObject w = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM,
                                     CELL+4*n+20);
-    for (i=0; i<n; i++) bignum_digits(w)[i] = 0;
-    bignum_digits(w)[n] = a0;
-    bignum_digits(w)[n+1] = a1;
-    bignum_digits(w)[n+2] = a2;
-    bignum_digits(w)[n+3] = a3;
-    bignum_digits(w)[n+4] = a4;
-    if ((n & 1) != (SIXTY_FOUR_BIT ? 1 : 0)) bignum_digits(w)[n+5] = 0;
+    for (i=0; i<n; i++) old_bignum_digits(w)[i] = 0;
+    old_bignum_digits(w)[n] = a0;
+    old_bignum_digits(w)[n+1] = a1;
+    old_bignum_digits(w)[n+2] = a2;
+    old_bignum_digits(w)[n+3] = a3;
+    old_bignum_digits(w)[n+4] = a4;
+    if ((n & 1) != (SIXTY_FOUR_BIT ? 1 : 0)) old_bignum_digits(w)[n+5] = 0;
     return w;
 }
 
@@ -597,7 +597,7 @@ LispObject rational(LispObject a)
         case TAG_NUMBERS+TAG_XBIT:
         {   int32_t ha = type_of_header(numhdr(a));
             switch (ha)
-            {   case TYPE_BIGNUM:
+            {   case TYPE_OLD_BIGNUM:
                 case TYPE_RATNUM:
                     return a;
                 default:
@@ -626,7 +626,7 @@ LispObject rationalize(LispObject a)
         case TAG_NUMBERS+TAG_XBIT:
         {   int32_t ha = type_of_header(numhdr(a));
             switch (ha)
-            {   case TYPE_BIGNUM:
+            {   case TYPE_OLD_BIGNUM:
                 case TYPE_RATNUM:
                     return a;
                 default:
@@ -751,7 +751,7 @@ inline bool lessp_i_b(LispObject, LispObject b)
 // to do a comparison I just need to look at sign of the bignum.
 //
 {   size_t len = bignum_length(b);
-    int32_t msd = bignum_digits(b)[(len-CELL-4)/4];
+    int32_t msd = old_bignum_digits(b)[(len-CELL-4)/4];
     return (msd >= 0);
 }
 
@@ -797,7 +797,7 @@ inline bool lessp_l_i(LispObject a, LispObject b)
 inline bool lessp_rawd_b(double a, LispObject b)
 // a is a floating point number and b a bignum.  Compare them.
 {   size_t n = (bignum_length(b)-CELL-4)/4;
-    int32_t bn = (int32_t)bignum_digits(b)[n];
+    int32_t bn = (int32_t)old_bignum_digits(b)[n];
 // The value represented by b can not be in the range that fixnums
 // cover, so if a is in that range I need only inspect the sign of b.
 // However I need to note that the range of fixnums is differs based on
@@ -827,7 +827,7 @@ inline bool lessp_rawd_b(double a, LispObject b)
         else if (a < -static_cast<double>(INT64_C(0x4000000000000000))) return
                 true;
         a -= TWO_31*(int32_t)bn;
-        return a < static_cast<double>(bignum_digits(b)[0]);
+        return a < static_cast<double>(old_bignum_digits(b)[0]);
     }
 //
 // If the two operands differ in their signs then all is easy.
@@ -855,12 +855,12 @@ inline bool lessp_rawd_b(double a, LispObject b)
 // first 3 digits of the bignum forms.
     if (a2 < bn) return true;
     else if (a2 > bn) return false;
-    else if (a1 < bignum_digits(b)[n-1]) return true;
-    else if (a1 > bignum_digits(b)[n-1]) return false;
-    else if (a0 < bignum_digits(b)[n-2]) return true;
-    else if (a0 > bignum_digits(b)[n-2]) return false;
+    else if (a1 < old_bignum_digits(b)[n-1]) return true;
+    else if (a1 > old_bignum_digits(b)[n-1]) return false;
+    else if (a0 < old_bignum_digits(b)[n-2]) return true;
+    else if (a0 > old_bignum_digits(b)[n-2]) return false;
     for (size_t i=0; i<n-2; i++)
-        if (bignum_digits(b)[i] != 0) return true;
+        if (old_bignum_digits(b)[i] != 0) return true;
     return false;
 }
 
@@ -869,7 +869,7 @@ inline bool greaterp_rawd_b(double a, LispObject b)
 // out of this version you can get a clearer idea of how much code is
 // involved.
 {   size_t n = (bignum_length(b)-CELL-4)/4;
-    int32_t bn = (int32_t)bignum_digits(b)[n];
+    int32_t bn = (int32_t)old_bignum_digits(b)[n];
     if (static_cast<double>(MOST_NEGATIVE_FIXVAL) <= a &&
         a < -static_cast<double>(MOST_NEGATIVE_FIXVAL)) return (bn < 0);
     if (n == 0) return a > static_cast<double>(bn);
@@ -879,7 +879,7 @@ inline bool greaterp_rawd_b(double a, LispObject b)
         else if (a < -static_cast<double>(INT64_C(0x4000000000000000))) return
                 false;
         a -= TWO_31*(int32_t)bn;
-        return a > static_cast<double>(bignum_digits(b)[0]);
+        return a > static_cast<double>(old_bignum_digits(b)[0]);
     }
     if (bn >= 0 && a < 0.0) return false;
     if (bn < 0 && a >= 0.0) return true;
@@ -892,10 +892,10 @@ inline bool greaterp_rawd_b(double a, LispObject b)
     }
     if (a2 > bn) return true;
     else if (a2 < bn) return false;
-    else if (a1 > bignum_digits(b)[n-1]) return true;
-    else if (a1 < bignum_digits(b)[n-1]) return false;
-    else if (a0 > bignum_digits(b)[n-2]) return true;
-    else if (a0 < bignum_digits(b)[n-2]) return false;
+    else if (a1 > old_bignum_digits(b)[n-1]) return true;
+    else if (a1 < old_bignum_digits(b)[n-1]) return false;
+    else if (a0 > old_bignum_digits(b)[n-2]) return true;
+    else if (a0 < old_bignum_digits(b)[n-2]) return false;
 // Any nonzero trailing digits in b only render its value larger and so
 // if I have got here I already know that a is NOT strictly bigger than b.
     return false;
@@ -1001,7 +1001,7 @@ inline bool lessp_s_r(LispObject a, LispObject b)
 
 inline bool lessp_b_i(LispObject a, LispObject)
 {   size_t len = bignum_length(a);
-    int32_t msd = bignum_digits(a)[(len-CELL-4)/4];
+    int32_t msd = old_bignum_digits(a)[(len-CELL-4)/4];
     return (msd < 0);
 }
 
@@ -1013,17 +1013,17 @@ inline bool lessp_b_b(LispObject a, LispObject b)
 {   size_t lena = bignum_length(a),
                lenb = bignum_length(b);
     if (lena > lenb)
-    {   int32_t msd = bignum_digits(a)[(lena-CELL-4)/4];
+    {   int32_t msd = old_bignum_digits(a)[(lena-CELL-4)/4];
         return (msd < 0);
     }
     else if (lenb > lena)
-    {   int32_t msd = bignum_digits(b)[(lenb-CELL-4)/4];
+    {   int32_t msd = old_bignum_digits(b)[(lenb-CELL-4)/4];
         return (msd >= 0);
     }
     lena = (lena-CELL-4)/4;
     // lenb == lena here
-    {   int32_t msa = bignum_digits(a)[lena],
-                    msb = bignum_digits(b)[lena];
+    {   int32_t msa = old_bignum_digits(a)[lena],
+                    msb = old_bignum_digits(b)[lena];
         if (msa < msb) return true;
         else if (msa > msb) return false;
 //
@@ -1032,8 +1032,8 @@ inline bool lessp_b_b(LispObject a, LispObject b)
 //
         if (lena != 0) for (;;)
             {   lena--;
-                uint32_t da = bignum_digits(a)[lena],
-                         db = bignum_digits(b)[lena];
+                uint32_t da = old_bignum_digits(a)[lena],
+                         db = old_bignum_digits(b)[lena];
                 if (da == db && lena != 0) continue;
                 return (da < db);
             }

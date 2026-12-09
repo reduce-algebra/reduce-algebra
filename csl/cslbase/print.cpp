@@ -3310,7 +3310,7 @@ restart:
 
         case TAG_NUMBERS:
 #ifndef ARITHLIB
-            if (is_bignum(u))
+            if (is_old_bignum(u))
             {   if ((escaped_printing & escape_hex) || force_hex)
                     print_bighexoctbin(u, 16, escape_width(escaped_printing),
                                        blankp,
@@ -3558,7 +3558,7 @@ LispObject prinraw(LispObject u)
                      static_cast<int>(lo));
         for (p=b; *p!=0; p++) putc_stream(*p, active_stream);
     }
-    if (is_numbers(u) && type_of_header(h = numhdr(u)) == TYPE_BIGNUM)
+    if (is_numbers(u) && type_of_header(h = numhdr(u)) == TYPE_OLD_BIGNUM)
     {   len = length_of_header(h);
         my_assert(len>=CELL && len < CSL_PAGE_SIZE, LOCATION);
 #ifdef ARITHLIB
@@ -3567,7 +3567,8 @@ LispObject prinraw(LispObject u)
         putc_stream('Z', active_stream);
 #endif // ARITHLIB
         for (size_t i=CELL; i<len; i+=4)
-        {   std::snprintf(b, sizeof(b), "%.8x ", bignum_digit(u,(i-CELL)/4));
+        {   std::snprintf(b, sizeof(b), "%.8x ",
+                          old_bignum_digit(u,(i-CELL)/4));
             for (p=b; *p!=0; p++) 
                 putc_stream(*p, active_stream);
         }
@@ -5471,7 +5472,7 @@ void simple_prin1(FILE* f, LispObject x)
         else std::fprintf(f, "]");
         return;
     }
-    else if (is_numbers(x) && is_bignum(x))
+    else if (is_numbers(x) && is_old_bignum(x))
     {   LispObject a = Lexploden(nil, x);
         size_t n = 0;
         for (LispObject b = a; is_cons(b); b=cdr(b)) n++;
@@ -5719,12 +5720,12 @@ void simple_prin1(std::ostream& f, LispObject x)
         else f << "]";
         return;
     }
-    else if (is_numbers(x) && is_bignum(x))
+    else if (is_numbers(x) && is_old_bignum(x))
     {   size_t len = (length_of_header(numhdr(x))-CELL)/4;
         size_t i;
         int clen;
         for (i=len; i>0; i--)
-        {   int32_t d = bignum_digit(x, i-1);
+        {   int32_t d = old_bignum_digit(x, i-1);
 // I will print bignums in a manner that shows the 31-bit digits that they
 // are made up from.
             if (i == len) clen = std::snprintf(buffer, sizeof(buffer), "@#%d", d);
@@ -5874,11 +5875,11 @@ void simple_prin1(LispObject x)
         charPut(']');
         return;
     }
-    else if (is_numbers(x) && is_bignum(x))
+    else if (is_numbers(x) && is_old_bignum(x))
     {   size_t len = (length_of_header(numhdr(x))-CELL)/4;
         size_t i;
         for (i=len; i>0; i--)
-        {   int32_t d = bignum_digit(x, i-1);
+        {   int32_t d = old_bignum_digit(x, i-1);
 // I will print bignums in a manner that shows the 31-bit digits that they
 // are made up from.
             if (i == len) std::snprintf(buffer, sizeof(buffer), "@#%d", d);
@@ -5922,7 +5923,8 @@ void simple_string(char* p, size_t n, LispObject x)
 #ifdef GC_CHECK
 
 // Now something similar save that it works through the oldMem<T> facility
-// to display something in a preserved copy of the system.
+// to display something in a preserved copy of the system. This is only
+// relevent while debugging garbage collection!
 
 void simple_old_prin1(LispObject x)
 {   char buffer[40];
@@ -5954,8 +5956,8 @@ void simple_old_prin1(LispObject x)
         while (consp(x))
         {   charPut(sep);
             sep = ' ';
-            simple_old_prin1(old_car(x));
-            x = old_cdr(x);
+            simple_old_prin1(oldmem_car(x));
+            x = oldmem_cdr(x);
         }
         if (x != nil)
         {   stringPut(" . ");
@@ -5972,55 +5974,55 @@ void simple_old_prin1(LispObject x)
     }
     else if (is_symbol(x))
     {   size_t len;
-        x = old_qpname(x);
-        len = length_of_byteheader(old_vechdr(x)) - CELL;
+        x = oldmem_qpname(x);
+        len = length_of_byteheader(oldmem_vechdr(x)) - CELL;
         for (size_t i=0; i<len; i++)
-            charPut(old_celt(x, i));
+            charPut(oldmem_celt(x, i));
         return;
     }
     else if (is_vector(x))
     {   size_t i, len;
-        if (is_old_string(x))
+        if (is_oldmem_string(x))
         {   len = length_of_byteheader(old_vechdr(x)) - CELL;
             for (size_t i=0; i<len; i++)
-                charPut(old_celt(x, i));
+                charPut(oldmem_celt(x, i));
             return;
         }
-        else if (vector_header_of_binary(old_vechdr(x)) &&
-                 vector_i8(old_vechdr(x)))
-        {   len = length_of_byteheader(old_vechdr(x)) - CELL;
+        else if (vector_header_of_binary(oldmem_vechdr(x)) &&
+                 vector_i8(oldmem_vechdr(x)))
+        {   len = length_of_byteheader(oldmem_vechdr(x)) - CELL;
             std::snprintf(buffer, sizeof(buffer),
                           "<Header is %" PRIx64 ">",
-                          static_cast<uint64_t>(old_vechdr(x)));
+                          static_cast<uint64_t>(oldmem_vechdr(x)));
             stringPut(buffer);
             stringPut("#8[");
             for (size_t i=0; i<len; i++)
             {   std::snprintf(buffer, sizeof(buffer),
-                              "%.2x", old_celt(x, i) & 0xff);
+                              "%.2x", oldmem_celt(x, i) & 0xff);
                 stringPut(buffer);
             }
             charPut(']');
             return;
         }
-        len = (int64_t)(length_of_header(old_vechdr(x))/CELL - 1);
+        len = (int64_t)(length_of_header(oldmem_vechdr(x))/CELL - 1);
         charPut('[');
         for (i=0; i<len; i++)
         {   charPut(' ');
-            if (i > 2 && is_mixed_header(old_vechdr(x)))
+            if (i > 2 && is_mixed_header(oldmem_vechdr(x)))
             {   std::snprintf(buffer, sizeof(buffer), "%" PRIx64,
-                                      (uint64_t)old_elt(x, i));
+                                      (uint64_t)oldmem_elt(x, i));
                 stringPut(buffer);
             }
-            else simple_old_prin1(old_elt(x, i));
+            else simple_old_prin1(oldmem_elt(x, i));
         }
         charPut(']');
         return;
     }
-    else if (is_numbers(x) && is_old_bignum(x))
-    {   size_t len = (length_of_header(old_numhdr(x))-CELL)/4;
+    else if (is_numbers(x) && is_oldmem_bignum(x))
+    {   size_t len = (length_of_header(oldmem_numhdr(x))-CELL)/4;
         size_t i;
         for (i=len; i>0; i--)
-        {   int32_t d = old_bignum_digit(x,i-1);
+        {   int32_t d = oldmem_old_bignum_digit(x,i-1);
 // I will print bignums in a manner that shows the 31-bit digits that they
 // are made up from.
             if (i == len) std::snprintf(buffer, sizeof(buffer), "@#%d", d);
@@ -6030,10 +6032,12 @@ void simple_old_prin1(LispObject x)
         return;
     }
 #ifdef ARITHLIB
-    else if (is_new_old_bignum(x))
+    else if (oldmem_is_new_bignum(x))
     {   //intptr_t w = arithlib_lowlevel::bignumToString(x);
         //size_t len = length_of_byteheader(old_vechdr(w)) - CELL;
         //for (size_t i=0; i<len; i++) charPut(old_celt(w, 0));
+// This is not implemented yet. It may be dealty with if it proves necessary
+// to enable GC_CHECK at some stage.
         stringPut("Bignum");
         return;
     }

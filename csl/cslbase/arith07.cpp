@@ -51,10 +51,10 @@ LispObject copyb(LispObject a)
 //
 {   LispObject b;
     size_t len = bignum_length(a), i;
-    b = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, len);
+    b = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, len);
     len = (len-CELL)/4;
     for (i=0; i<len; i++)
-        bignum_digits(b)[i] = vbignum_digits(a)[i];
+        old_bignum_digits(b)[i] = old_bignum_digits(a)[i];
     return b;
 }
 
@@ -85,25 +85,25 @@ LispObject negateb(LispObject a)
 // can be handled as fixnums instead.
     if (SIXTY_FOUR_BIT &&
         len == CELL+8)   // two-word bignum - do specially
-    {   if (bignum_digits(a)[0] == 0 &&
-            bignum_digits(a)[1] == (int32_t)0x10000000)
+    {   if (old_bignum_digits(a)[0] == 0 &&
+            old_bignum_digits(a)[1] == (int32_t)0x10000000)
             return MOST_NEGATIVE_FIXNUM;
-        else if (bignum_digits(a)[0] == 0 &&
-                 (int32_t)bignum_digits(a)[1] == -(int32_t)(1<<30))
+        else if (old_bignum_digits(a)[0] == 0 &&
+                 (int32_t)old_bignum_digits(a)[1] == -(int32_t)(1<<30))
             return make_three_word_bignum(0, 1<<30, 0);
-        uint32_t d0 = bignum_digits(a)[0];
-        int32_t d1 = (int32_t)~bignum_digits(a)[1];
+        uint32_t d0 = old_bignum_digits(a)[0];
+        int32_t d1 = (int32_t)~old_bignum_digits(a)[1];
         if (d0 == 0) d1++;
         else return make_two_word_bignum(d1, (-d0) & 0x7fffffff);
     }
     if (!SIXTY_FOUR_BIT &&
         len == CELL+4)   // one-word bignum - do specially
-    {   int32_t d0 = -(int32_t)bignum_digits(a)[0];
+    {   int32_t d0 = -(int32_t)old_bignum_digits(a)[0];
         if (d0 == MOST_NEGATIVE_FIXVAL) return MOST_NEGATIVE_FIXNUM;
         else if (d0 == 0x40000000) return make_two_word_bignum(0, d0);
         else return make_one_word_bignum(d0);
     }
-    b = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, len);
+    b = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, len);
     len = (len-CELL-4)/4;
     carry = -1;
     for (i=0; i<len; i++)
@@ -131,39 +131,39 @@ LispObject negateb(LispObject a)
 // Having spotted this particular case I now worry about how many related
 // ones there may be hiding in the code!
 //
-        carry = ADD32(clear_top_bit(~bignum_digits(a)[i]),
+        carry = ADD32(clear_top_bit(~old_bignum_digits(a)[i]),
                       top_bit(carry));
-        bignum_digits(b)[i] = clear_top_bit(carry);
+        old_bignum_digits(b)[i] = clear_top_bit(carry);
     }
 // Handle the top digit separately since it is signed.
-    carry = ADD32(~bignum_digits(a)[i], top_bit(carry));
+    carry = ADD32(~old_bignum_digits(a)[i], top_bit(carry));
     if (!signed_overflow(carry))
     {
 // If the most significant word ends up as -1 then I just might
 // have 0x40000000 in the next word down and so I may need to shrink
 // the number.  Since I handled 1-word bignums specially I have at
 // least two words to deal with here.
-        if (carry == -1 && (bignum_digits(b)[i-1] & 0x40000000) != 0)
-        {   bignum_digits(b)[i-1] |= ~0x7fffffff;
+        if (carry == -1 && (old_bignum_digits(b)[i-1] & 0x40000000) != 0)
+        {   old_bignum_digits(b)[i-1] |= ~0x7fffffff;
             numhdr(b) = numhdr(b) - pack_hdrlength(1);
             if (SIXTY_FOUR_BIT)
-            {   if ((i & 1) != 0) bignum_digits(b)[i] = 0;
-                else *reinterpret_cast<Header *>(&bignum_digits(b)[i]) =
-                    make_bighdr(2);
+            {   if ((i & 1) != 0) old_bignum_digits(b)[i] = 0;
+                else *reinterpret_cast<Header *>(&old_bignum_digits(b)[i]) =
+                    make_old_bighdr(2);
             }
             else
-            {   if ((i & 1) == 0) bignum_digits(b)[i] = 0;
-                else *reinterpret_cast<Header *>(&bignum_digits(b)[i]) =
-                    make_bighdr(2);
+            {   if ((i & 1) == 0) old_bignum_digits(b)[i] = 0;
+                else *reinterpret_cast<Header *>(&old_bignum_digits(b)[i]) =
+                    make_old_bighdr(2);
             }
         }
-        else bignum_digits(b)[i] = carry;   // no shrinking needed
+        else old_bignum_digits(b)[i] = carry;   // no shrinking needed
         return b;
     }
 // Here I have overflow: this can only happen when I negate a number
 // that started off with 0xc0000000 in the most significant digit,
 // and I have to pad a zero word onto the front.
-    bignum_digits(b)[i] = clear_top_bit(carry);
+    old_bignum_digits(b)[i] = clear_top_bit(carry);
     return lengthen_by_one_bit(b, carry);
 }
 
@@ -182,7 +182,7 @@ LispObject negate(LispObject a)
         case TAG_NUMBERS:
         {   int32_t ha = type_of_header(numhdr(a));
             switch (ha)
-            {   case TYPE_BIGNUM:
+            {   case TYPE_OLD_BIGNUM:
                     return negateb(a);
                 case TYPE_RATNUM:
                 {   LispObject n = numerator(a),

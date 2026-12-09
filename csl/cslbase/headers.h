@@ -120,6 +120,7 @@
 
 #ifdef ARITHLIB
 #include "arith-defs.h"
+#include "generic.h"
 #endif // ARITHLIB
 
 namespace CSL_LISP
@@ -137,40 +138,40 @@ typedef LispObject lispFn2(LispObject, LispObject);
 typedef std::intptr_t makebigFn(arithlib_implementation::SignedDigit);
 
 inline bool LesspNop(LispObject a1, LispObject a2)
-{   return BoolBinary(Lessp, a1, a2);
+{   return G<gLessp>(a1, a2);
 }
 inline bool GreaterpNop(LispObject a1, LispObject a2)
-{   return BoolBinary(Greaterp, a1, a2);
+{   return G<gGreaterp>(a1, a2);
 }
 inline bool LeqNop(LispObject a1, LispObject a2)
-{   return BoolBinary(Leq, a1, a2);
+{   return G<gLeq>(a1, a2);
 }
 inline bool GeqNop(LispObject a1, LispObject a2)
-{   return BoolBinary(Geq, a1, a2);
+{   return G<gGeq>(a1, a2);
 }
 inline LispObject MinusNop(LispObject a1)
-{   return Unary(Minus, a1);
+{   return G<gMinus>(a1);
 }
 inline LispObject Add1Nop(LispObject a1)
-{   return Unary(Add1, a1);
+{   return G<gAdd1>(a1);
 }
 inline LispObject Sub1Nop(LispObject a1)
-{   return Unary(Sub1, a1);
+{   return G<gSub1>(a1);
 }
 inline LispObject PlusNop(LispObject a1, LispObject a2)
-{   return Binary(Plus, a1, a2);
+{   return G<gPlus>(a1, a2);
 }
 inline LispObject DifferenceNop(LispObject a1, LispObject a2)
-{   return Binary(Difference, a1, a2);
+{   return G<gDifference>(a1, a2);
 }
 inline LispObject TimesNop(LispObject a1, LispObject a2)
-{   return Binary(Times, a1, a2);
+{   return G<gTimes>(a1, a2);
 }
 inline LispObject QuotientNop(LispObject a1, LispObject a2)
-{   return Binary(Quotient, a1, a2);
+{   return G<gQuotient>(a1, a2);
 }
 inline LispObject RemainderNop(LispObject a1, LispObject a2)
-{   return Binary(Remainder, a1, a2);
+{   return G<gRemainder>(a1, a2);
 }
 inline boolFn2& JITlessp2Val = LesspNop;
 inline boolFn2& JITleq2Val = LeqNop;
@@ -243,11 +244,6 @@ namespace FX
 }
 
 using namespace FX;
-
-#ifdef ARITHLIB
-// A new (3Q 2026) scheme for dispatching the types of numbers.
-#include "generic.h"
-#endif
 
 #endif // header_headers_h
 

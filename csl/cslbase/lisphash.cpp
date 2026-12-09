@@ -560,10 +560,10 @@ static uint64_t hash_eql(uint64_t r, LispObject key)
                 }
                 return r;
 #else // ARITHLIB
-            case TYPE_BIGNUM:
+            case TYPE_OLD_BIGNUM:
                 n = (length_of_header(h)-CELL-4)/4;
                 for (;;)
-                {   UPDATE(r, bignum_digits(key)[n]);
+                {   UPDATE(r, old_bignum_digits(key)[n]);
                     if (n == 0) break;
                     n--;
                 }
@@ -687,7 +687,7 @@ UNUSED_NAME static bool float_if_exact(LispObject x)
         return isfinite(bigfloat_result);
     }
     else if (is_numbers(x))
-    {   if (is_bignum(x)) return false;       // @@@ More work
+    {   if (is_old_bignum(x)) return false;       // @@@ More work
         else if (is_ratio(x)) return false;   // @@@ More work
 // Do I need to spot the case of a complex number with zero complex
 // component?

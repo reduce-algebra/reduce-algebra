@@ -105,6 +105,7 @@ static_assert(((long double)1.0 + 1.0e-34) != 1.0,
 #include <cmath>
 #include <cfloat>
 #include <complex>
+#include <cstdint>
 
 #include "int128.h"  // for int128_t and uint128_t
 #include "bitmaps.h" // for nlz()
@@ -952,6 +953,7 @@ inline constexpr FLOAT160 operator ""_Q(const char* s)
 // hi>=q in which case the quotient would have 129 bits - so I return
 // the top one as a boolean result.
 
+#if 0
 // The version here works bit by bit which is unduly slow. I could
 // do a lot better using something like
 //    uint128_t q1 = hi / ((q>>64)+1);
@@ -986,6 +988,159 @@ constexpr bool divide128(uint128_t hi, uint128_t lo, uint128_t q,
     rem = hi;
     return bit128;
 }
+
+#else
+
+constexpr uint128_t BASE = ((uint128_t)1) << 64;
+
+
+// This is for division in a software floating point implementation where
+// mantissas are 128-bit values which (when normalised) have their top
+// bit set.
+//
+// So what I want starts with two 128-bit values u and v with
+//     u >= 2^127
+//     v >= 2^127
+// If u < v I will want (2^128*u)/v, while if u >= v I will want
+// (2^127*u)/v, and in each of these cases the quotient will fit within
+// 128 bits.
+
+// Consider (2^128*u)/v = q with remainder r. Then q is the integer
+// part of the result and r/v is the fractional part. If r/v > 0.5 I
+// will want to round up. If r/v = 0.5 I will round to even. Perhaps
+// in some case if I round up I may risk overflow!
+//
+// So I want to test 2*r against v. It computing 2*r overflows I know
+// it is bigger than v, so that is not a terrible nuisance!
+
+
+constexpr void round_up64(uint64_t& q1, uint64_t& q0,
+                          uint64_t& r1, uint64_t& r0,
+                          uint64_t v1, uint64_t v0)
+{   if (++q0 == 0) ++q1;
+    if (r0 < v0) r1--;
+    r0 -= v0;
+    r1 -= v1;
+}
+ 
+constexpr bool divide128(uint128_t p, uint128_t q,
+                         uint128_t& quot)
+{   uint64_t u3 = p>>64;
+    uint64_t u2 = p;
+    uint64_t v1 = q>>64;
+    uint64_t v0 = q;
+    uint64_t q1 = 0;
+    uint64_t q0 = 0;
+    uint64_t r1 = 0;
+    uint64_t r0 = 0;
+    bool shifted = false;
+// Check whether u >= v. If so shift it right be 1 bit.
+    if (u3 > v1 ||
+        (u3==v1 && u2>=v0))
+    {   shifted = true;
+        r1 = u2<<63;
+        u2 = (u2>>1) | (u3<<63);
+        u3 = u3 >> 1;
+    }
+    uint128_t numerator = (static_cast<uint128_t>(u3) << 64) | u2;
+    uint128_t q_hat = numerator / v1;
+    uint128_t r_hat = numerator % v1;
+
+    while (q_hat >= BASE ||
+           (q_hat * v0 > ((r_hat << 64) | r1)))
+    {   q_hat--;
+        r_hat += v1;
+        if (r_hat >= BASE) break;
+    }
+
+    uint128_t borrow = 0;
+    p = q_hat * v0;
+    uint128_t sub = static_cast<uint128_t>(r1) - borrow - (uint64_t)p;
+    r1 = static_cast<uint64_t>(sub);
+    borrow = (p >> 64) - (((__int128_t)sub) >> 64);// Must be signed shift
+    p = q_hat * v1;
+    sub = static_cast<uint128_t>(u2) - borrow - (uint64_t)p;
+    u2 = static_cast<uint64_t>(sub);
+    borrow = (p >> 64) - (((__int128_t)sub) >> 64);
+    sub = static_cast<uint128_t>(u3) - borrow;
+    u3 = static_cast<uint64_t>(sub);
+    q1 = static_cast<uint64_t>(q_hat);
+
+    if ((__int128_t)sub < 0)
+    {   q1--;                       // q1 had been too large
+// The addition here is done by using __int128_t which is perhaps easy
+// but it could be done using just 64-bit arithmetic and spotting a carry
+// as in
+//         a = a + b;
+//         carry = (a < b);
+// rather than
+//         a = a + b;
+//         carry = a>>64;
+//         a = (uint64_t)a;
+// but at least for now I will leave the code that uses extra width
+// values and imagine that a "sufficiently clever compiler" will be able
+// to generate good code come what may.
+        uint128_t sum = static_cast<uint128_t>(r1) + v0;
+        r1 = static_cast<uint64_t>(sum);
+        uint128_t carry = sum >> 64;
+        sum = static_cast<uint128_t>(u2) + v1 + carry;
+        u2 = static_cast<uint64_t>(sum);
+        u3 += static_cast<uint64_t>(sum >> 64);
+    }
+
+    numerator = (static_cast<uint128_t>(u2) << 64) | r1;
+    q_hat = numerator / v1;
+    r_hat = numerator % v1;
+
+    while (q_hat >= BASE ||
+           (q_hat * v0 > ((r_hat << 64) | r0)))
+    {   q_hat--;
+        r_hat += v1;
+        if (r_hat >= BASE) break;
+    }
+
+    borrow = 0;
+    p = q_hat * v0;
+    sub = static_cast<uint128_t>(r0) - borrow - (uint64_t)p;
+    r0 = static_cast<uint64_t>(sub);
+    borrow = (p >> 64) - (((__int128_t)sub) >> 64);
+    p = q_hat * v1;
+    sub = static_cast<uint128_t>(r1) - borrow - (uint64_t)p;
+    r1 = static_cast<uint64_t>(sub);
+    borrow = (p >> 64) - (((__int128_t)sub) >> 64);
+    sub = static_cast<uint128_t>(u2) - borrow;
+    u2 = static_cast<uint64_t>(sub);
+    q0 = static_cast<uint64_t>(q_hat);
+
+    if ((__int128_t)sub < 0)
+    {   q0--;
+        uint128_t carry = 0;
+        uint128_t sum = static_cast<uint128_t>(r0) + v0 + carry;
+        r0 = static_cast<uint64_t>(sum);
+        carry = sum >> 64;
+        sum = static_cast<uint128_t>(r1) + v1 + carry;
+        r1 = static_cast<uint64_t>(sum);
+        carry = sum >> 64;
+        u2 += static_cast<uint64_t>(carry);
+    }
+// Here the remainder will be in the range 0 to v-1 and so it fits
+// in 2 words. If 2*remainder > v then (or equal and with q odd) I
+// will round up the quotient. I assert that this rounding up can never
+// force a change of exponent.
+    if ((r1 >> 63) != 0) round_up64(q1, q0, r1, r0, v1, v0);
+    else
+    {   uint64_t xr1 = (r1<<1) | (r0>>63);
+        uint64_t xr0 = r0<<1;
+        if ((xr1>v1) || (xr1==v1 && xr0>v0))
+            round_up64(q1, q0, r1, r0, v1, v0);
+        else if (xr1==v1 && xr0==v0 && (q0&1)!=0)
+            round_up64(q1, q0, r1, r0, v1, v0);
+    }
+    quot = ((uint128_t)q1)<<64 | q0;
+    return shifted;
+}
+
+#endif
 
 constexpr FLOAT160::operator long double() const
 {
@@ -1356,6 +1511,7 @@ constexpr FLOAT160 FLOAT160::operator/(FLOAT160 const& b) const
     r.x = ax - bx;
 // Now I want r.m = (a.m<<128)/b.m with minor adjustment depending on where
 // the top bit falls.
+#if 0
     uint128_t remainder = 0;
     bool top = divide128(am, 0, bm, r.m, remainder);
     if (top)
@@ -1365,6 +1521,9 @@ constexpr FLOAT160 FLOAT160::operator/(FLOAT160 const& b) const
     }
     if (remainder > bm/2 ||
         (remainder == bm/2 && (r.m&1) != 0)) r.m++;
+#else
+    if (divide128(am, bm, r.m)) r.x++;
+#endif
     long double mine = (long double)r;
     if (std::abs((mine-rr)/rr) > 0.001L) breakfunction();
     return r;
@@ -1697,7 +1856,7 @@ inline bool isfinite(FLOAT_128 v)
 }
 
 inline bool isnan(FLOAT_128 v)
-{   return v.isinf();
+{   return v.isnan();
 }
 
 inline bool isnormal(FLOAT_128 v)
@@ -1798,7 +1957,370 @@ external_declaration_2(hypot)
 
 extern FLOAT_128 expt(FLOAT_128 a, int128_t n);
 
+
+// This will be a floating point number using just 28 bits in a 32-bit
+// word.
+
+// The reprsentation will be:
+//   Sign:1  exponent :8  mantissa:19   zero:4
+// the mantissa will be 20 bits wide if you include the hidden bit.
+// Infinties, NaNs and denormalised numbers are as for IEEE floats.
+class SHORT_FLOAT
+{
+private:
+    uint32_t v;
+public:
+// accessors.
+    bool signbit() const
+    {   return (v>>31) != 0;
+    }
+    void setsignbit(bool b)
+    {   if (b) v |= 0x80000000;
+        else v &= 0x7fffffff;
+    }
+    int exponent() const
+    {   return (v >> 23) & 0xff;
+    }
+    void setexponent(int x)
+    {   if (x > 0xff)
+        {   v = (v & 0x80000000) | 0x7f800000;
+            return;
+        }
+        else if (x < 0)
+        {   v = v & 0x80000000;
+            return;
+        }
+        else v = (v & 0x807fffff) | (x << 23);
+    }
+    int32_t mantissa() const
+    {   int32_t m = v & 0x007ffff0;
+        if (exponent() != 0) m |= 0x00800000;
+        return m;
+    }
+    void setmantissa(int32_t m)
+    {   v = (v & 0xff800000) | (m & 0x007ffff0);
+    }
+// Constuctors.
+    SHORT_FLOAT()
+    {   v = 0;
+    }
+// IF I delegated down in integer width rather than up I could lose
+// information, so even thought int128_t is expensive I do things this way.
+    SHORT_FLOAT(int32_t n) : SHORT_FLOAT((int128_t)n)
+    {   
+    }
+    SHORT_FLOAT(int64_t n) : SHORT_FLOAT(n < 0 ? -(uint128_t)n : (uint128_t)n)
+    {   if (n < 0) v |= 0x80000000;
+    }
+    SHORT_FLOAT(int128_t n) : SHORT_FLOAT((uint128_t)n)
+    {
+    }
+    SHORT_FLOAT(uint32_t n) : SHORT_FLOAT((uint128_t)n)
+    {
+    }
+    SHORT_FLOAT(uint64_t n) : SHORT_FLOAT((uint128_t)n)
+    {
+    }
+    SHORT_FLOAT(uint128_t n)
+    {   if (n == 0)
+        {   v = 0;
+            return;
+        }
+        int x = 0;
+        while (n < 0x0080000)
+        {   n = n<<1;
+            x--;
+        }
+        int lostbits = 0;
+        while (n >= 0x01000000)
+        {   lostbits |= n & 1;
+            n = n >> 1;
+            x++;
+        }
+
+        if ((n & 0x1f) == 0x18 && lostbits == 0) lostbits = 1;
+        n |= lostbits;
+        if ((n & 0xf) >= 0x8)
+        {   n += 0x10;
+            if (n >= 0x01000000)
+            {   n = n >> 1;
+                x++;
+            }
+        }
+        v = (((x - 0x80) & 0xff) << 23) |
+            (n & 0x007ffff0);
+    }
+    SHORT_FLOAT(double d)
+    {   if (std::isnan(d))
+        {   v = 0x7fc00000;
+            return;
+        }
+        float f = (float)d;
+        if (std::isinf(f))
+        {   v = 0x7f800000;
+            if (d < 0.0) v |= 0x80000000;
+            return;
+        }
+        double lostbits = d - (double)f;
+        int i = bit_cast<uint32_t>(f);
+        if (lostbits != 0.0) i |= 1;
+// The rounding up here could yield an infinity. 
+        if ((i & 0xf) > 0x8 || (i & 0x1f) == 0x18) i += 0x10;
+         v = i & 0xfffffff0;
+        return;
+    }
+    SHORT_FLOAT(FLOAT_128 d)
+    {   if (d.isnan())
+        {   v = 0x7fc00000;
+            return;
+        }
+        float f = (float)(double)d;
+        if (std::isinf(f))
+        {   v = 0x7f800000;
+            if (d < LF_C(0.0)) v |= 0x80000000;
+            return;
+        }
+        FLOAT_128 lostbits = d - (FLOAT_128)f;
+        int i = bit_cast<uint32_t>(f);
+        if (lostbits != LF_C(0.0)) i |= 1;
+        if ((i & 0xf) > 0x8 || (i & 0x1f) == 0x18) i += 0x10;
+         v = i & 0xfffffff0;
+        return;
+    }
+    SHORT_FLOAT(SHORT_FLOAT const& a)
+    {   v = a.v;
+    }
+// Accessing the representation
+    SHORT_FLOAT(uint32_t w, [[maybe_unused]]bool y)
+    {   v = w;
+    }
+    uint32_t rep() const
+    {   return v;
+    }
+// Useful tests etc
+    static SHORT_FLOAT SCALE_TO_NORMALISE;
+    bool isinf() const
+    {   return (exponent()==0xff && mantissa()==0);
+    }
+    bool isnan() const
+    {   return (exponent()==0xff && mantissa()!=0);
+    }
+    bool isfinite() const
+    {   return exponent()!=0xff;
+    }
+    bool isnormal() const
+    {   return exponent()!=0xff && exponent()!=0;
+    }
+//    bool signbit() const
+//    {
+//    }
+    bool iszero() const
+    {   return (v & 0x7fffffff) == 0;
+    }
+    SHORT_FLOAT ldexp(int x) const
+    {   if (iszero()) return *this;
+// denormalised numbers are a bit of a pain here. I cope by multiplying by
+// a value large enough to turn the value into a normalised one and then I
+// can use ldexp "safely". 
+        if (exponent() == 0)
+        {   SHORT_FLOAT w = operator *(SCALE_TO_NORMALISE);
+            return w.ldexp(x-64);
+        }
+        SHORT_FLOAT r;
+        int w = x + exponent();
+        r.v = v;
+        if (w > 0xff) w = 0xff;
+// Using ldexp() might either utterly underflow or it could create a
+// denormalised number.
+        else if (w < -64)
+        {   r.v = 0;
+            x = 0;
+            return r;
+        }        
+        else if (w <= 0)
+        {   r.setexponent(w + 64);
+            return r / SCALE_TO_NORMALISE;
+        }
+        r.setexponent(w);
+        return r;
+    }
+    SHORT_FLOAT frexp(int& x) const
+    {   if (iszero())
+        {   x = 0;
+            return *this;
+        }
+        SHORT_FLOAT r = *this;
+        if (exponent() == 0)
+        {   r = SCALE_TO_NORMALISE*r;
+            x = r.exponent() - 0x80 - 64;
+            r.setexponent(0x80);
+            return r;
+        }
+        x = exponent() - 0x80;
+        r.v = v;
+        r.setexponent(0x80);
+        return r;
+    }
+    SHORT_FLOAT modf(SHORT_FLOAT& ipart) const
+    {
+// If the floating point is large or a NaN or is infinite then I return
+// itself as its integer part and zero as the remainder. Also the case of
+// 0.0 can be treated this way!
+        if (exponent() >= (0x80+20) || iszero())
+        {   ipart = *this;
+            return SHORT_FLOAT((int32_t)0);
+        }
+// If the value is < 1.0 its exponent will be < 0x80 and I can return
+// zero as the integer part.
+        if (exponent() < 0x80)
+        {   ipart = SHORT_FLOAT((uint32_t)0);
+            return *this;
+        }
+// Now I have a value in the range 1.0 <= v < 2^20.
+        int32_t m = mantissa() >> 4; // sign not yet attached
+        if (signbit()) m = -m;
+        m >>= 20 - (exponent() - 0x80);
+        ipart = (SHORT_FLOAT)m;
+        return operator -(ipart);
+    }
+    SHORT_FLOAT abs() const
+    {   SHORT_FLOAT r;
+        r.v = v & 0x7fffffff;
+        return r;
+    }
+// Casts
+    operator int32_t() const
+    {   return (int32_t)operator int128_t();
+    }
+    operator int64_t() const
+    {   return (int64_t)operator int128_t();
+    }
+    operator int128_t() const
+    {   uint128_t r = operator uint128_t();
+        if (signbit()) r = -r;
+        return (int128_t)r;
+    }
+    operator uint32_t() const
+    {   return (uint32_t)operator uint128_t();
+    }
+    operator uint64_t() const
+    {   return (uint64_t)operator uint128_t();
+    }
+    operator uint128_t() const
+    {   // This will just ignore the sign bit. That is OK because if the
+        // number is nagative converting to an unsigned value will be undefined
+        // behaviour so I am allowed to do anything.
+        uint128_t m = (uint128_t)mantissa();
+        int x = exponent() - 0x80 - 20;
+        if (x >= 0) return m << x;
+        else return m >> (-x);
+    }
+// A case to beware of here is when the number is denormalised.
+    operator double() const
+    {   if (iszero()) return signbit() ? -0.0 : 0.0;
+        if (exponent() == 0)
+        {   SHORT_FLOAT r = operator *(SCALE_TO_NORMALISE);
+            double d = r.operator double();
+            return std::ldexp(d, -64); 
+        }
+        double d = (double)mantissa();
+        return std::ldexp(d, exponent()-20);
+    }
+    operator FLOAT_128() const
+    {   if (iszero()) return signbit() ? -LF_C(0.0) : LF_C(0.0);
+        if (exponent() == 0)
+        {   SHORT_FLOAT r = operator *(SCALE_TO_NORMALISE);
+            FLOAT_128 d = r.operator FLOAT_128();
+            return d.ldexp(-64); 
+        }
+        FLOAT_128 d = (FLOAT_128)mantissa();
+        return d.ldexp(exponent()-20);
+    }
+// Operators
+    SHORT_FLOAT operator+() const
+    {   return *this;
+    }
+    SHORT_FLOAT operator-() const
+    {   SHORT_FLOAT r;
+        r.v = v ^ 0x80000000;
+        return r;
+    }
+    SHORT_FLOAT operator+(SHORT_FLOAT a) const
+    {   return (SHORT_FLOAT)(operator double() + (double)a);
+    }
+    SHORT_FLOAT operator-(SHORT_FLOAT a) const
+    {   return (SHORT_FLOAT)(operator double() - (double)a);
+    }
+    SHORT_FLOAT operator*(SHORT_FLOAT a) const
+    {   return (SHORT_FLOAT)(operator double() * (double)a);
+    }
+    SHORT_FLOAT fma(SHORT_FLOAT a, SHORT_FLOAT b) const
+    {   return (SHORT_FLOAT)(operator double() * (double)a + (double)b);
+    }
+    SHORT_FLOAT operator/(SHORT_FLOAT a) const
+    {   return (SHORT_FLOAT)(operator double() / (double)a);
+    }
+// Comparisons
+    bool operator==(SHORT_FLOAT const& a) const
+    {   return operator double() == (double)a;
+    }
+    bool operator!=(SHORT_FLOAT const& a) const
+    {   return operator double() != (double)a;
+    }
+    bool operator>(SHORT_FLOAT const& a) const
+    {   return operator double() > (double)a;
+    }
+    bool operator<(SHORT_FLOAT const& a) const
+    {   return operator double() < (double)a;
+    }
+    bool operator>=(SHORT_FLOAT const& a) const
+    {   return operator double() >= (double)a;
+    }
+    bool operator<=(SHORT_FLOAT const& a) const
+    {   return operator double() <= (double)a;
+    }
+};
+
+inline SHORT_FLOAT ldexp(SHORT_FLOAT v, int x)
+{   return v.ldexp(x);
+}
+
+inline SHORT_FLOAT SHORT_FLOAT::SCALE_TO_NORMALISE =
+    ((SHORT_FLOAT)1).ldexp(64);
+
+inline SHORT_FLOAT frexp(const SHORT_FLOAT v, int& x)
+{   return v.frexp(x);
+}
+
+inline SHORT_FLOAT modf(const SHORT_FLOAT v, SHORT_FLOAT& ipart)
+{   return v.modf(ipart);
+}
+
+inline bool isinf(SHORT_FLOAT v)
+{   return v.isinf();
+}
+
+inline bool isfinite(SHORT_FLOAT v)
+{   return v.isfinite();
+}
+
+inline bool isnan(SHORT_FLOAT v)
+{   return v.isinf();
+}
+
+inline bool isnormal(SHORT_FLOAT v)
+{   return v.isnormal();
+}
+
+inline bool signbit(SHORT_FLOAT v)
+{   return v.signbit();
+}
+
+inline bool iszero(SHORT_FLOAT v)
+{   return v.iszero();
+}
+
+
 #endif // __header_float128_h
 
 // end of float128.h
-

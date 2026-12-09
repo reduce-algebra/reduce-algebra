@@ -715,7 +715,7 @@ static LispObject Linteger_length(LispObject env, LispObject a)
         return fixnum_of_int(r + msd_table[n]);
 #endif
     }
-    if (!is_numbers(a) || !is_bignum(a)) return aerror("integer-length", a);
+    if (!is_numbers(a) || !is_old_bignum(a)) return aerror("integer-length", a);
     if (minusp(a)) a = sub1(negate(a));
     return Lmsd(nil, a);
 }
@@ -731,12 +731,12 @@ static LispObject Llogbitp(LispObject env, LispObject a1,
         if (n < 8*sizeof(v)) return Lispify_predicate(((v>>n)&1) != 0);
         else return Lispify_predicate(v < 0);
     }
-    else if (is_numbers(a2) && is_bignum(a2))
+    else if (is_numbers(a2) && is_old_bignum(a2))
     {   size_t len = (length_of_header(numhdr(a2)) - CELL)/4;
         size_t word = n / 31;
         if (word > len)
-            return Lispify_predicate(((int32_t)bignum_digits(a2)[len-1]) < 0);
-        return Lispify_predicate((bignum_digits(a2)[word] & (1<<
+            return Lispify_predicate(((int32_t)old_bignum_digits(a2)[len-1]) < 0);
+        return Lispify_predicate((old_bignum_digits(a2)[word] & (1<<
                                   (n%31))) != 0);
     }
     else return aerror("logbitp", a2);
@@ -749,16 +749,16 @@ static LispObject Llogcount(LispObject env, LispObject a)
         if (a >= 0) return fixnum_of_int(countBits(n));
         else return fixnum_of_int(countBits(~n));
     }
-    else if (is_bignum(a))
+    else if (is_old_bignum(a))
     {   size_t len = (length_of_header(numhdr(a)) - CELL)/4;
         int n = 0;
-        if ((int32_t)bignum_digits(a)[len-1] < 0)
+        if ((int32_t)old_bignum_digits(a)[len-1] < 0)
         {   for (size_t i=0; i<len; i++)
-                n += countBits(~bignum_digits(a)[i]);
+                n += countBits(~old_bignum_digits(a)[i]);
         }
         else
         {   for (size_t i=0; i<len; i++)
-                n += countBits(bignum_digits(a)[i]);
+                n += countBits(old_bignum_digits(a)[i]);
         }
         return fixnum_of_int(n);
     }

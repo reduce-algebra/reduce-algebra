@@ -73,14 +73,14 @@ namespace CSL_LISP
 
 // rational + fixnum
 LispObject Plus::op(Rat a, Fixnum b)
-{   return make_ratio(Binary(Plus, a.numerator(),
-                               Binary(Times, a.denominator(), b)),
+{   return make_ratio(G<gPlus>(a.numerator(),
+                               G<gTimes>(a.denominator(), b)),
                       a.denominator());
 }
 
 // complex + fixnum
 LispObject Plus::op(Cpx a, Fixnum b)
-{   return make_complex(Binary(Plus, a.real_part(), b), a.imag_part());
+{   return make_complex(G<gPlus>(a.real_part(), b), a.imag_part());
 }
 
 // short float + fixnum
@@ -115,14 +115,14 @@ LispObject Plus::op(FLOAT_128 a, Fixnum b)
 
 // rational + bignum
 LispObject Plus::op(Rat a, uint64_t *b)
-{   return make_ratio(Binary(Plus, a.numerator(),
-                               Binary(Times, a.denominator(), bignum_value(b))),
+{   return make_ratio(G<gPlus>(a.numerator(),
+                               G<gTimes>(a.denominator(), bignum_value(b))),
                       a.denominator());
 }
 
 // complex + bignum
 LispObject Plus::op(Cpx a, uint64_t *b)
-{   return make_complex(Binary(Plus, a.real_part(), bignum_value(b)), a.imag_part());
+{   return make_complex(G<gPlus>(a.real_part(), bignum_value(b)), a.imag_part());
 }
 
 // short float + bignum
@@ -159,20 +159,20 @@ LispObject Plus::op(uint64_t *a, Rat b)
 LispObject Plus::op(Rat a, Rat b)
 {   LispObject p1 = a.numerator(), q1 = a.denominator();
     LispObject p2 = b.numerator(), q2 = b.denominator();
-    LispObject g = IBinary(Gcdn, q1, q2);
+    LispObject g = G<gGcdn>(q1, q2);
     LispObject w;
-    LispObject num = Binary(Plus,
-                         Binary(Times, p1, w = Binary(Quotient, q2, g)),
-                         Binary(Times, p2, Binary(Quotient, q1, g)));
-    LispObject den = Binary(Times, w, q1);
-    g = IBinary(Gcdn, num, den);
-    return make_ratio(Binary(Quotient, num, g),
-                      Binary(Quotient, den, g));
+    LispObject num = G<gPlus>(
+                         G<gTimes>(p1, w = G<gQuotient>(q2, g)),
+                         G<gTimes>(p2, G<gQuotient>(q1, g)));
+    LispObject den = G<gTimes>(w, q1);
+    g = G<gGcdn>(num, den);
+    return make_ratio(G<gQuotient>(num, g),
+                      G<gQuotient>(den, g));
 }
 
 // complex + rational
 LispObject Plus::op(Cpx a, Rat b)
-{   return make_complex(Binary(Plus, a.real_part(), b.value()), a.imag_part());
+{   return make_complex(G<gPlus>(a.real_part(), b.value()), a.imag_part());
 }
 
 // short float + rational
@@ -212,28 +212,28 @@ LispObject Plus::op(Rat a, Cpx b)
 
 // complex + complex
 LispObject Plus::op(Cpx a, Cpx b)
-{   return make_complex(Binary(Plus, a.real_part(), b.real_part()),
-                        Binary(Plus, a.imag_part(), b.imag_part()));
+{   return make_complex(G<gPlus>(a.real_part(), b.real_part()),
+                        G<gPlus>(a.imag_part(), b.imag_part()));
 }
 
 // short float + complex
 LispObject Plus::op(SFlt a, Cpx b)
-{   return make_complex(Binary(Plus, a.value(), b.real_part()), b.imag_part());
+{   return make_complex(G<gPlus>(a.value(), b.real_part()), b.imag_part());
 }
 
 // single float + complex
 LispObject Plus::op(Flt a, Cpx b)
-{   return make_complex(Binary(Plus, a.value(), b.real_part()), b.imag_part());
+{   return make_complex(G<gPlus>(a.value(), b.real_part()), b.imag_part());
 }
 
 // double float + complex
 LispObject Plus::op(double a, Cpx b)
-{   return make_complex(Binary(Plus, make_boxfloat(a), b.real_part()), b.imag_part());
+{   return make_complex(G<gPlus>(make_boxfloat(a), b.real_part()), b.imag_part());
 }
 
 // long float + complex
 LispObject Plus::op(FLOAT_128 a, Cpx b)
-{   return make_complex(Binary(Plus, make_boxfloat128(a), b.real_part()), b.imag_part());
+{   return make_complex(G<gPlus>(make_boxfloat128(a), b.real_part()), b.imag_part());
 }
 
 // fixnum + short float
@@ -411,14 +411,14 @@ LispObject Plus::op(FLOAT_128 a, FLOAT_128 b)
 
 // rational - fixnum
 LispObject Difference::op(Rat a, Fixnum b)
-{   return make_ratio(Binary(Difference, a.numerator(),
-                                         Binary(Times, a.denominator(), b)),
+{   return make_ratio(G<gDifference>(a.numerator(),
+                                         G<gTimes>(a.denominator(), b)),
                       a.denominator());
 }
 
 // complex - fixnum
 LispObject Difference::op(Cpx a, Fixnum b)
-{   return make_complex(Binary(Difference, a.real_part(), b),
+{   return make_complex(G<gDifference>(a.real_part(), b),
                         a.imag_part());
 }
 
@@ -454,14 +454,14 @@ LispObject Difference::op(FLOAT_128 a, Fixnum b)
 
 // rational - bignum
 LispObject Difference::op(Rat a, uint64_t *b)
-{   return make_ratio(Binary(Difference, a.numerator(),
-                                         Binary(Times, a.denominator(), bignum_value(b))),
+{   return make_ratio(G<gDifference>(a.numerator(),
+                                         G<gTimes>(a.denominator(), bignum_value(b))),
                       a.denominator());
 }
 
 // complex - bignum
 LispObject Difference::op(Cpx a, uint64_t *b)
-{   return make_complex(Binary(Difference, a.real_part(), bignum_value(b)),
+{   return make_complex(G<gDifference>(a.real_part(), bignum_value(b)),
                         a.imag_part());
 }
 
@@ -489,14 +489,14 @@ LispObject Difference::op(FLOAT_128 a, uint64_t *b)
 
 // fixnum - rational
 LispObject Difference::op(Fixnum a, Rat b)
-{   return make_ratio(Binary(Difference, Binary(Times, b.denominator(), a),
+{   return make_ratio(G<gDifference>(G<gTimes>(b.denominator(), a),
                                      b.numerator()),
                       b.denominator());
 }
 
 // bignum - rational
 LispObject Difference::op(uint64_t *a, Rat b)
-{   return make_ratio(Binary(Difference, Binary(Times, b.denominator(), bignum_value(a)),
+{   return make_ratio(G<gDifference>(G<gTimes>(b.denominator(), bignum_value(a)),
                                      b.numerator()),
                       b.denominator());
 }
@@ -505,20 +505,20 @@ LispObject Difference::op(uint64_t *a, Rat b)
 LispObject Difference::op(Rat a, Rat b)
 {   LispObject p1 = a.numerator(), q1 = a.denominator();
     LispObject p2 = b.numerator(), q2 = b.denominator();
-    LispObject g = IBinary(Gcdn, q1, q2);
+    LispObject g = G<gGcdn>(q1, q2);
     LispObject w;
-    LispObject num = Binary(Difference,
-                         Binary(Times, p1, w = Binary(Quotient, q2, g)),
-                         Binary(Times, p2, Binary(Quotient, q1, g)));
-    LispObject den = Binary(Times, w, q1);
-    g = IBinary(Gcdn, num, den);
-    return make_ratio(Binary(Quotient, num, g),
-                      Binary(Quotient, den, g));
+    LispObject num = G<gDifference>(
+                         G<gTimes>(p1, w = G<gQuotient>(q2, g)),
+                         G<gTimes>(p2, G<gQuotient>(q1, g)));
+    LispObject den = G<gTimes>(w, q1);
+    g = G<gGcdn>(num, den);
+    return make_ratio(G<gQuotient>(num, g),
+                      G<gQuotient>(den, g));
 }
 
 // complex - rational
 LispObject Difference::op(Cpx a, Rat b)
-{   return make_complex(Binary(Difference, a.real_part(), b.value()),
+{   return make_complex(G<gDifference>(a.real_part(), b.value()),
                         a.imag_part());
 }
 
@@ -544,50 +544,50 @@ LispObject Difference::op(FLOAT_128 a, Rat b)
 
 // fixnum - complex
 LispObject Difference::op(Fixnum a, Cpx b)
-{   return make_complex(Binary(Difference, a, b.real_part()),
-                        Unary(Minus, b.imag_part()));
+{   return make_complex(G<gDifference>(a, b.real_part()),
+                        G<gMinus>(b.imag_part()));
 }
 
 // bignum - complex
 LispObject Difference::op(uint64_t *a, Cpx b)
-{   return make_complex(Binary(Difference, bignum_value(a), b.real_part()),
-                        Unary(Minus, b.imag_part()));
+{   return make_complex(G<gDifference>(bignum_value(a), b.real_part()),
+                        G<gMinus>(b.imag_part()));
 }
 
 // rational - complex
 LispObject Difference::op(Rat a, Cpx b)
-{   return make_complex(Binary(Difference, a.value(), b.real_part()),
-                        Unary(Minus, b.imag_part()));
+{   return make_complex(G<gDifference>(a.value(), b.real_part()),
+                        G<gMinus>(b.imag_part()));
 }
 
 // complex - complex
 LispObject Difference::op(Cpx a, Cpx b)
-{   return make_complex(Binary(Difference, a.real_part(), b.real_part()),
-                        Binary(Difference, a.imag_part(), b.imag_part()));
+{   return make_complex(G<gDifference>(a.real_part(), b.real_part()),
+                        G<gDifference>(a.imag_part(), b.imag_part()));
 }
 
 // short float - complex
 LispObject Difference::op(SFlt a, Cpx b)
-{   return make_complex(Binary(Difference, a.value(), b.real_part()),
-                        Unary(Minus, b.imag_part()));
+{   return make_complex(G<gDifference>(a.value(), b.real_part()),
+                        G<gMinus>(b.imag_part()));
 }
 
 // single float - complex
 LispObject Difference::op(Flt a, Cpx b)
-{   return make_complex(Binary(Difference, a.value(), b.real_part()),
-                        Unary(Minus, b.imag_part()));
+{   return make_complex(G<gDifference>(a.value(), b.real_part()),
+                        G<gMinus>(b.imag_part()));
 }
 
 // double float - complex
 LispObject Difference::op(double a, Cpx b)
-{   return make_complex(Binary(Difference, make_boxfloat(a), b.real_part()),
-                        Unary(Minus, b.imag_part()));
+{   return make_complex(G<gDifference>(make_boxfloat(a), b.real_part()),
+                        G<gMinus>(b.imag_part()));
 }
 
 // long float - complex
 LispObject Difference::op(FLOAT_128 a, Cpx b)
-{   return make_complex(Binary(Difference, make_boxfloat128(a), b.real_part()),
-                        Unary(Minus, b.imag_part()));
+{   return make_complex(G<gDifference>(make_boxfloat128(a), b.real_part()),
+                        G<gMinus>(b.imag_part()));
 }
 
 // fixnum - short float
@@ -607,7 +607,7 @@ LispObject Difference::op(Rat a, SFlt b)
 
 // complex - short float
 LispObject Difference::op(Cpx a, SFlt b)
-{   return make_complex(Binary(Difference, a.real_part(), b.value()),
+{   return make_complex(G<gDifference>(a.real_part(), b.value()),
                         a.imag_part());
 }
 
@@ -648,7 +648,7 @@ LispObject Difference::op(Rat a, Flt b)
 
 // complex - single float
 LispObject Difference::op(Cpx a, Flt b)
-{   return make_complex(Binary(Difference, a.real_part(), b.value()),
+{   return make_complex(G<gDifference>(a.real_part(), b.value()),
                         a.imag_part());
 }
 
@@ -689,7 +689,7 @@ LispObject Difference::op(Rat a, double b)
 
 // complex - double float
 LispObject Difference::op(Cpx a, double b)
-{   return make_complex(Binary(Difference, a.real_part(), make_boxfloat(b)),
+{   return make_complex(G<gDifference>(a.real_part(), make_boxfloat(b)),
                         a.imag_part());
 }
 
@@ -730,7 +730,7 @@ LispObject Difference::op(Rat a, FLOAT_128 b)
 
 // complex - long float
 LispObject Difference::op(Cpx a, FLOAT_128 b)
-{   return make_complex(Binary(Difference, a.real_part(), make_boxfloat128(b)),
+{   return make_complex(G<gDifference>(a.real_part(), make_boxfloat128(b)),
                         a.imag_part());
 }
 
@@ -765,11 +765,11 @@ LispObject Add1::op(uint64_t *a)
 }
 
 LispObject Add1::op(Rat a)
-{   return make_ratio(Binary(Plus, a.numerator(), a.denominator()), a.denominator());
+{   return make_ratio(G<gPlus>(a.numerator(), a.denominator()), a.denominator());
 }
 
 LispObject Add1::op(Cpx a)
-{   return make_complex(Unary(Add1, a.real_part()),
+{   return make_complex(G<gAdd1>(a.real_part()),
                         a.imag_part());
 }
 
@@ -800,11 +800,11 @@ LispObject Sub1::op(uint64_t *a)
 }
 
 LispObject Sub1::op(Rat a)
-{   return make_ratio(Binary(Difference, a.numerator(), a.denominator()), a.denominator());
+{   return make_ratio(G<gDifference>(a.numerator(), a.denominator()), a.denominator());
 }
 
 LispObject Sub1::op(Cpx a)
-{   return make_complex(Unary(Sub1, a.real_part()), a.imag_part());
+{   return make_complex(G<gSub1>(a.real_part()), a.imag_part());
 }
 
 LispObject Sub1::op(SFlt a)
@@ -834,12 +834,12 @@ LispObject Minus::op(uint64_t *a)
 }
 
 LispObject Minus::op(Rat a)
-{   return make_ratio(Unary(Minus, a.numerator()), a.denominator());
+{   return make_ratio(G<gMinus>(a.numerator()), a.denominator());
 }
 
 LispObject Minus::op(Cpx a)
-{   return make_complex(Unary(Minus, a.real_part()),
-                        Unary(Minus, a.imag_part()));
+{   return make_complex(G<gMinus>(a.real_part()),
+                        G<gMinus>(a.imag_part()));
 }
 
 LispObject Minus::op(SFlt a)
@@ -910,22 +910,22 @@ LispObject Ndifference(LispObject env, LispObject a1, LispObject a2)
 
 LispObject Nadd1(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return Unary(Add1, a1);
+    return G<gAdd1>(a1);
 }
 
 LispObject Nsub1(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return Unary(Sub1, a1);
+    return G<gSub1>(a1);
 }
 
 LispObject Nminus(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return Unary(Minus, a1);
+    return G<gMinus>(a1);
 }
 
 LispObject Nabs(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return Unary(Abs, a1);
+    return G<gAbs>(a1);
 }
 
 // The following functions, with name like IPLUS, ITIMES etc are relatives
@@ -973,12 +973,12 @@ LispObject Nidifference(LispObject env, LispObject a1, LispObject a2)
 
 LispObject Niadd1(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return Unary(Add1, a1);
+    return G<gAdd1>(a1);
 }
 
 LispObject Nisub1(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return Unary(Sub1, a1);
+    return G<gSub1>(a1);
 }
 
 } // end of namespace

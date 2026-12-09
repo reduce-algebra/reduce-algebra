@@ -2941,14 +2941,14 @@ down:
 // case here. This is important for compatibility when an image is being
 // created on a 32-bit platform where values from around 2^27-2^61 are
 // are bignums while on a 64-bit platform they would be fixnums.
-// Observe that the type returned by bignum_digits(p)[n] is uint32_t and
+// Observe that the type returned by old_bignum_digits(p)[n] is uint32_t and
 // that although most digits in a bignum are unsigned the most significant
 // one must be treated as signed. So I cast to int32_t before casting to
 // int64_t to ensure that the sign gets propagated the way I need it to.
 // On a 64-bit platform I do not need to worry here.
-            else if (!SIXTY_FOUR_BIT && is_bignum_header(h))
+            else if (!SIXTY_FOUR_BIT && is_old_bignum_header(h))
             {   if (length_of_header(h) == CELL+4)
-                {   int64_t n = (int32_t)bignum_digits(p)[0];
+                {   int64_t n = (int32_t)old_bignum_digits(p)[0];
 // Values from 2^27 to 2^30-1
                     char msg[40];
 #ifdef DEBUG_SERIALIZE
@@ -2962,8 +2962,8 @@ down:
                     goto up;
                 }
                 else if (length_of_header(h) == CELL+8)
-                {   int64_t n = (int32_t)bignum_digits(p)[0] |
-                                ((int64_t)(int32_t)bignum_digits(p)[1] << 31);
+                {   int64_t n = (int32_t)old_bignum_digits(p)[0] |
+                                ((int64_t)(int32_t)old_bignum_digits(p)[1] << 31);
 // Values from 2^31 to 2^61-1. Although some values in the range 2^62 to
 // 2^92-1 would fit within 64-bits they would not turn into fixnums
 // ever so I will not trap them for special treatment here.
@@ -3544,7 +3544,7 @@ static LispObject load_module(LispObject env, LispObject file, int option)
                     LispObject def1 = cons(name, cdr(def));
                     LispObject w1 = Lmd60(nil, def1);
 #ifdef ARITHLIB
-                    if (!BoolBinary(Eqn, w, w1)) getsavedef = false;
+                    if (!G<gEqn>(w, w1)) getsavedef = false;
 #else // ARITHLIB
                     if (!numeq2(w, w1)) getsavedef = false;
 #endif // ARITHLIB

@@ -764,10 +764,10 @@ LispObject Expt::op(std::uint64_t* a, Fixnum b)
 LispObject generic_expt(LispObject a, std::int64_t n)
 {   if (n == 0) return fixnum_of_int(1);
     else if (n == 1) return a;
-    else if (n < 0) return generic_expt(Unary(Reciprocal, a), -n);
+    else if (n < 0) return generic_expt(G<gReciprocal>(a), -n);
     else
     {   LispObject aa = generic_expt(a, n/2);
-        aa = Unary(Square, aa);
+        aa = G<gSquare>(aa);
         if ((n & 1) != 0) aa = G<gTimes>(aa, a);
         return aa;
     }
@@ -1089,10 +1089,10 @@ LispObject Expt::op(Cpx a, Cpx b)
         is_long_float(a.imag_part()) ||
         is_long_float(b.real_part()) ||
         is_long_float(b.imag_part()))
-    {   FLOAT_128 ax = Unary(Float128, a.real_part());
-        FLOAT_128 ay = Unary(Float128, a.imag_part());
-        FLOAT_128 bx = Unary(Float128, b.real_part());
-        FLOAT_128 by = Unary(Float128, b.imag_part());
+    {   FLOAT_128 ax = G<gFloat128>(a.real_part());
+        FLOAT_128 ay = G<gFloat128>(a.imag_part());
+        FLOAT_128 bx = G<gFloat128>(b.real_part());
+        FLOAT_128 by = G<gFloat128>(b.imag_part());
         FLOAT_128 rx, ry;
         COMPLEX_128 aa(ax, ay);
         COMPLEX_128 bb(bx, by);
@@ -1567,7 +1567,7 @@ LispObject Quotient::op(Fixnum a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a, conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gQuotient>(num, den);
 }
 
@@ -1576,7 +1576,7 @@ LispObject Quotient::op(std::uint64_t* a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(bignum_value(a), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gQuotient>(num, den);
 }
 
@@ -1585,7 +1585,7 @@ LispObject Quotient::op(Rat a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a.value(), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gQuotient>(num, den);
 }
 
@@ -1594,7 +1594,7 @@ LispObject Quotient::op(Cpx a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a.value(), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gQuotient>(num, den);
 }
 
@@ -1603,7 +1603,7 @@ LispObject Quotient::op(SFlt a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a.value(), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gQuotient>(num, den);
 }
 
@@ -1612,7 +1612,7 @@ LispObject Quotient::op(Flt a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a.value(), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gQuotient>(num, den);
 }
 
@@ -1621,7 +1621,7 @@ LispObject Quotient::op(double a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(make_boxfloat(a), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gQuotient>(num, den);
 }
 
@@ -1630,7 +1630,7 @@ LispObject Quotient::op(FLOAT_128 a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(make_boxfloat128(a), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gQuotient>(num, den);
 }
 
@@ -2062,7 +2062,7 @@ LispObject CLQuotient::op(Fixnum a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a, conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gCLQuotient>(num, den);
 }
 
@@ -2071,7 +2071,7 @@ LispObject CLQuotient::op(std::uint64_t* a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(bignum_value(a), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gCLQuotient>(num, den);
 }
 
@@ -2080,7 +2080,7 @@ LispObject CLQuotient::op(Rat a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a.value(), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gCLQuotient>(num, den);
 }
 
@@ -2089,7 +2089,7 @@ LispObject CLQuotient::op(Cpx a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a.value(), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gCLQuotient>(num, den);
 }
 
@@ -2098,7 +2098,7 @@ LispObject CLQuotient::op(SFlt a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a.value(), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gCLQuotient>(num, den);
 }
 
@@ -2107,7 +2107,7 @@ LispObject CLQuotient::op(Flt a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a.value(), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gCLQuotient>(num, den);
 }
 
@@ -2116,7 +2116,7 @@ LispObject CLQuotient::op(double a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a, conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gCLQuotient>(num, den);
 }
 
@@ -2125,7 +2125,7 @@ LispObject CLQuotient::op(FLOAT_128 a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(make_boxfloat128(a), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gCLQuotient>(num, den);
 }
 
@@ -3178,13 +3178,13 @@ LispObject Square::op(std::uint64_t* a)
 
 LispObject Square::op(Rat a)
 {   LispObject p = a.numerator(), q = a.denominator();
-    return make_ratio(Unary(Square, p), Unary(Square, q));
+    return make_ratio(G<gSquare>(p), G<gSquare>(q));
 }
 
 LispObject Square::op(Cpx a)
 {   // (x + iy)^2 = x^2 - y^2 + 2*i*x*y
     LispObject x = a.real_part(), y = a.imag_part();
-    LispObject vx = G<gDifference>(Unary(Square, x), Unary(Square, y));
+    LispObject vx = G<gDifference>(G<gSquare>(x), G<gSquare>(y));
     LispObject vy = G<gTimes>(fixnum_of_int(2), G<gTimes>(x, y));
     return make_complex(vx, vy);
 }
@@ -3231,7 +3231,7 @@ LispObject Reciprocal::op(Rat a)
 LispObject Reciprocal::op(Cpx a)
 {   // 1/(x + iy) = (x - iy)/(x^2+y^2)
     LispObject x = a.real_part(), y = a.imag_part();
-    LispObject d = G<gPlus>(Unary(Square, x), Unary(Square, y));
+    LispObject d = G<gPlus>(G<gSquare>(x), G<gSquare>(y));
     if (G<gZerop>(d)) return aerror("bad argument for reciprocal", a.value());
 // If the complex value has both components integers I will upgrade
 // them to floating point.
@@ -3253,9 +3253,9 @@ LispObject Reciprocal::op(Cpx a)
             break;
     }
     if (promote)
-    {   x = Unary(Float, x);
-        y = Unary(Float, y);
-        d = Unary(Float, d);
+    {   x = G<gFloat>(x);
+        y = G<gFloat>(y);
+        d = G<gFloat>(d);
     }
     return make_complex(G<gQuotient>(x, d), G<gQuotient>(y, d));
 }
@@ -3477,7 +3477,7 @@ LispObject Truncate::op(Fixnum a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a, conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gTruncate>(num, den);
 }
 
@@ -3486,7 +3486,7 @@ LispObject Truncate::op(std::uint64_t* a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(bignum_value(a), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gTruncate>(num, den);
 }
 
@@ -3495,7 +3495,7 @@ LispObject Truncate::op(Rat a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a.value(), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gTruncate>(num, den);
 }
 
@@ -3504,7 +3504,7 @@ LispObject Truncate::op(Cpx a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a.value(), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gTruncate>(num, den);
 }
 
@@ -3513,7 +3513,7 @@ LispObject Truncate::op(SFlt a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a.value(), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gTruncate>(num, den);
 }
 
@@ -3522,7 +3522,7 @@ LispObject Truncate::op(Flt a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a.value(), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gTruncate>(num, den);
 }
 
@@ -3531,7 +3531,7 @@ LispObject Truncate::op(double a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a, conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gTruncate>(num, den);
 }
 
@@ -3540,7 +3540,7 @@ LispObject Truncate::op(FLOAT_128 a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(make_boxfloat128(a), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gTruncate>(num, den);
 }
 
@@ -3905,7 +3905,7 @@ LispObject Ceiling::op(Fixnum a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a, conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gCeiling>(num, den);
 }
 
@@ -3914,7 +3914,7 @@ LispObject Ceiling::op(std::uint64_t* a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(bignum_value(a), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gCeiling>(num, den);
 }
 
@@ -3923,7 +3923,7 @@ LispObject Ceiling::op(Rat a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a.value(), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gCeiling>(num, den);
 }
 
@@ -3932,7 +3932,7 @@ LispObject Ceiling::op(Cpx a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a.value(), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gCeiling>(num, den);
 }
 
@@ -3941,7 +3941,7 @@ LispObject Ceiling::op(SFlt a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a.value(), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gCeiling>(num, den);
 }
 
@@ -3950,7 +3950,7 @@ LispObject Ceiling::op(Flt a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a.value(), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gCeiling>(num, den);
 }
 
@@ -3959,7 +3959,7 @@ LispObject Ceiling::op(double a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(a, conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gCeiling>(num, den);
 }
 
@@ -3968,7 +3968,7 @@ LispObject Ceiling::op(FLOAT_128 a, Cpx b)
 {   LispObject conj = make_complex(b.real_part(), G<gMinus>(b.imag_part()));
     LispObject num = G<gTimes>(make_boxfloat128(a), conj);
     LispObject den =
-        G<gPlus>(Unary(Square, b.real_part()), Unary(Square, b.imag_part()));
+        G<gPlus>(G<gSquare>(b.real_part()), G<gSquare>(b.imag_part()));
     return G<gCeiling>(num, den);
 }
 
@@ -5912,12 +5912,12 @@ LispObject Ndivide(LispObject env, LispObject a1, LispObject a2)
 
 LispObject Nreciprocal(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return Unary(Reciprocal, a1);
+    return G<gReciprocal>(a1);
 }
 
 LispObject Nsquare(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return Unary(Square, a1);
+    return G<gSquare>(a1);
 }
 
 LispObject Nitimes(LispObject env)
@@ -6038,12 +6038,12 @@ LispObject Nidivide(LispObject env, LispObject a1, LispObject a2)
 
 LispObject Nireciprocal(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return Unary(Reciprocal, a1);
+    return G<gReciprocal>(a1);
 }
 
 LispObject Nisquare(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return Unary(Square, a1);
+    return G<gSquare>(a1);
 }
 
 } // end of namespace

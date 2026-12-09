@@ -170,8 +170,8 @@ LispObject Nmodular_difference(LispObject env, LispObject a, LispObject b)
         if (r < 0) r += current_modulus;
         return fixnum_of_int(r);
     }
-    a = Binary(Difference, a, b);
-    if (BoolUnary(Minusp, a)) a = Binary(Plus, a, large_modulus);
+    a = G<gDifference>(a, b);
+    if (G<gMinusp>(a)) a = G<gPlus>(a, large_modulus);
     return a;
 }
 
@@ -185,16 +185,16 @@ LispObject Nmodular_minus(LispObject env, LispObject a)
         }
         return a;
     }
-    a = Unary(Minus, a);
-    if (a != fixnum_of_int(0)) a = Binary(Difference, large_modulus, a);
+    a = G<gMinus>(a);
+    if (a != fixnum_of_int(0)) a = G<gDifference>(large_modulus, a);
     return a;
 }
 
 LispObject Nmodular_number(LispObject env, LispObject a)
 {   SingleValued fn;
     if (!modulus_is_large)
-        return IBinary(Mod, a, fixnum_of_int(current_modulus));
-    return IBinary(Mod, a, large_modulus);
+        return G<gMod>(a, fixnum_of_int(current_modulus));
+    return G<gMod>(a, large_modulus);
 }
 
 LispObject Nmodular_plus(LispObject env)
@@ -217,8 +217,8 @@ LispObject Nmodular_plus(LispObject env, LispObject a, LispObject b)
         if (r >= current_modulus) r -= current_modulus;
         return fixnum_of_int(r);
     }
-    a = Binary(Plus, a, b);
-    if (BoolBinary(Geq, a, large_modulus)) a = Binary(Difference, a, large_modulus);
+    a = G<gPlus>(a, b);
+    if (G<gGeq>(a, large_modulus)) a = G<gDifference>(a, large_modulus);
     return a;
 }
 
@@ -235,9 +235,9 @@ LispObject Nmodular_plus(LispObject env, LispObject a1, LispObject a2,
         if (r >= current_modulus) r -= current_modulus;
         return fixnum_of_int(r);
     }
-    a1 = Binary(Plus, Binary(Plus, a1, a2), a3);
-    if (BoolBinary(Geq, a1, large_modulus)) a1 = Binary(Difference, a1, large_modulus);
-    if (BoolBinary(Geq, a1, large_modulus)) a1 = Binary(Difference, a1, large_modulus);
+    a1 = G<gPlus>(G<gPlus>(a1, a2), a3);
+    if (G<gGeq>(a1, large_modulus)) a1 = G<gDifference>(a1, large_modulus);
+    if (G<gGeq>(a1, large_modulus)) a1 = G<gDifference>(a1, large_modulus);
     return a1;
 }
 
@@ -261,15 +261,15 @@ LispObject Nmodular_plus(LispObject env, LispObject a1, LispObject a2,
         }
         return fixnum_of_int(r);
     }
-    a1 = Binary(Plus, Binary(Plus, a1, a2), a3);
-    if (BoolBinary(Geq, a1, large_modulus)) a1 = Binary(Difference, a1, large_modulus);
-    if (BoolBinary(Geq, a1, large_modulus)) a1 = Binary(Difference, a1, large_modulus);
+    a1 = G<gPlus>(G<gPlus>(a1, a2), a3);
+    if (G<gGeq>(a1, large_modulus)) a1 = G<gDifference>(a1, large_modulus);
+    if (G<gGeq>(a1, large_modulus)) a1 = G<gDifference>(a1, large_modulus);
     while (a4plus != nil)
     {   LispObject w = car(a4plus);
         a4plus = cdr(a4plus);
-        a1 = Binary(Plus, a1, w);
-        if (BoolBinary(Geq, a1, current_modulus))
-            a1 = Binary(Difference, a1, current_modulus);
+        a1 = G<gPlus>(a1, w);
+        if (G<gGeq>(a1, current_modulus))
+            a1 = G<gDifference>(a1, current_modulus);
     }
     return a1;
 }
@@ -284,7 +284,7 @@ LispObject Nlarge_modular_reciprocal(LispObject n, bool safe=false)
     {   if (safe) return nil;
         else return aerror("modular-reciprocal", n);
     }
-    b = IBinary(Mod, b, large_modulus);
+    b = G<gMod>(b, large_modulus);
     a = large_modulus;
     while (b != fixnum_of_int(1))
     {   LispObject w, t;
@@ -293,17 +293,17 @@ LispObject Nlarge_modular_reciprocal(LispObject n, bool safe=false)
             else return aerror("non-prime modulus in modular-reciprocal",
                              large_modulus, n);
         }
-        w = Binary(Quotient, a, b);
+        w = G<gQuotient>(a, b);
         t = b;
-        b = Binary(Times, b, w);
-        b = Binary(Difference, a, b);
+        b = G<gTimes>(b, w);
+        b = G<gDifference>(a, b);
         a = t;
         t = y;
-        y = Binary(Times, y, w);
-        y = Binary(Difference, x, y);
+        y = G<gTimes>(y, w);
+        y = G<gDifference>(x, y);
         x = t;
     }
-    y = IBinary(Mod, y, large_modulus);
+    y = G<gMod>(y, large_modulus);
     return y;
 }
 
@@ -410,8 +410,8 @@ LispObject Nmodular_times(LispObject env, LispObject a, LispObject b)
             return fixnum_of_int((intptr_t)r);
         }
     }
-    a = Binary(Times, a, b);
-    return IBinary(Mod, a, large_modulus);
+    a = G<gTimes>(a, b);
+    return G<gMod>(a, large_modulus);
 }
 
 LispObject Nmodular_times(LispObject env, LispObject a1, LispObject a2,
@@ -439,20 +439,20 @@ LispObject Nmodular_quotient(LispObject env, LispObject a, LispObject b)
 
 LispObject Nlarge_modular_expt(LispObject a, int x)
 {   LispObject r, p, w;
-    p = IBinary(Mod, a, large_modulus);
+    p = G<gMod>(a, large_modulus);
     while ((x & 1) == 0)
-    {   p = Binary(Times, p, p);
-        p = IBinary(Mod, p, large_modulus);
+    {   p = G<gTimes>(p, p);
+        p = G<gMod>(p, large_modulus);
         x = x/2;
     }
     r = p;
     while (x != 1)
-    {   w = Binary(Times, p, p);
-        p = IBinary(Mod, w, large_modulus);
+    {   w = G<gTimes>(p, p);
+        p = G<gMod>(w, large_modulus);
         x = x/2;
         if ((x & 1) != 0)
-        {   w = Binary(Times, r, p);
-            r = IBinary(Mod, w, large_modulus);
+        {   w = G<gTimes>(r, p);
+            r = G<gMod>(w, large_modulus);
         }
     }
     return r;
@@ -504,7 +504,7 @@ LispObject Nset_small_modulus(LispObject env, LispObject a)
                      fixnum_of_int(current_modulus);
     if (a==nil) return old;
     else if (!is_fixnum(a))
-    {   if (!is_new_bignum(a) || BoolUnary(Minusp, a))
+    {   if (!is_new_bignum(a) || G<gMinusp>(a))
             return aerror("set-small-modulus", a);
         modulus_is_large = true;
         current_modulus = 0;   // should not be referenced.

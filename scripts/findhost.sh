@@ -123,6 +123,7 @@ debug=
 profile=
 test=
 arithlib=
+exp=
 nothrow=
 webreduce=
 original=$host
@@ -165,6 +166,12 @@ do
     ;;
   --with-arithlib*)
     arithlib=-arithlib
+    ;;
+  --enable-experiment=no | --disable-experiment)
+    exp=
+    ;;
+  --enable-experiment*)
+    exp=-exp
     ;;
   --enable-webgui*)
     webgui=-webgui
@@ -239,7 +246,8 @@ fi
 # Now I do not need to include "-fox" in the string sice it is the default!
 fox=
 
-# Nota that if "nogui" is used it comes first. I rely on that in run.sh
-echo $host$nogui$webgui$fox$wx$test$arithlib$nothrow$debug$profile$tag
+# Note that if "nogui" is used it comes first. I rely on that in run.sh
+
+echo $host$nogui$webgui$fox$wx$test$arithlib$exp$nothrow$debug$profile$tag
 
 exit 0

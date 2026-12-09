@@ -46,12 +46,12 @@ namespace CSL_LISP
 #ifndef ARITHLIB
 
 #define topdigit(a) \
-    static_cast<int32_t>(bignum_digits(a)[(bignum_length(a)-CELL)/4-1])
+    static_cast<int32_t>(old_bignum_digits(a)[(bignum_length(a)-CELL)/4-1])
 
 static LispObject absb(LispObject a)
 // take absolute value of a bignum
 {   size_t len = (bignum_length(a)-CELL)/4;
-    if (static_cast<int32_t>(bignum_digits(a)[len-1]) < 0) return negateb(a);
+    if (static_cast<int32_t>(old_bignum_digits(a)[len-1]) < 0) return negateb(a);
     else return a;
 }
 
@@ -485,7 +485,7 @@ LispObject gcd(LispObject a, LispObject b)
 {   intptr_t p, q;
     if (is_fixnum(a))
     {   if (!is_fixnum(b))
-        {   if (is_numbers(b) && is_bignum(b))
+        {   if (is_numbers(b) && is_old_bignum(b))
             {   if (a == fixnum_of_int(0)) return absb(b);
 // a is a fixnum here, so did not need to be stacked over the
 // call to rembi()
@@ -494,12 +494,12 @@ LispObject gcd(LispObject a, LispObject b)
             else return aerror("bad arg for gcd", a, b);
         }
     }
-    else if (is_numbers(a) && is_bignum(a))
+    else if (is_numbers(a) && is_old_bignum(a))
     {   if (is_fixnum(b))
         {   if (b == fixnum_of_int(0)) return absb(a);
             else a = rembi(a, b);
         }
-        else if (is_numbers(b) && is_bignum(b))
+        else if (is_numbers(b) && is_old_bignum(b))
         {
 // Now I have a case that maybe I hope is not too common, but which may
 // count as the interesting one - the GCD of two bignums.  First I ensure
@@ -541,8 +541,8 @@ LispObject gcd(LispObject a, LispObject b)
 // Here and in a bunch of places I am hoping that the fact that atomic<T>
 // has standard layout will mean that casting a pointer to one to a (T*) will
 // be OK. Well I sort of know it might not be!
-                new_lena = huge_gcd((uint32_t *)&bignum_digits(a)[0], lena,
-                                    (uint32_t *)&bignum_digits(b)[0], lenb);
+                new_lena = huge_gcd((uint32_t *)&old_bignum_digits(a)[0], lena,
+                                    (uint32_t *)&old_bignum_digits(b)[0], lenb);
 // The result handed back (new_lena here) contains not only the revised
 // length of a, but also a flag bit (handed back in its sign bit) to
 // indicate whether A and B have been swopped.
@@ -560,11 +560,11 @@ LispObject gcd(LispObject a, LispObject b)
 // when B==0.  To complete the GCD process I need to do a single remainder
 // operation (A%B) after which I have just machine arithmetic to do to
 // complete the job.
-                b0 = bignum_digits(b)[0];
+                b0 = old_bignum_digits(b)[0];
 #ifdef DEBUG_GCD_CODE
                 std::printf("b0 = %d = %x\n", b0, b0);
 #endif
-                int32_t a0 = bignum_digits(a)[new_lena];
+                int32_t a0 = old_bignum_digits(a)[new_lena];
                 if (b0 == 0)
                 {
 // It could be that A is now so short it ought to be returned as a fixnum.
@@ -574,8 +574,8 @@ LispObject gcd(LispObject a, LispObject b)
                             return fixnum_of_int(a0);
                     }
                     else if (SIXTY_FOUR_BIT && new_lena == 1)
-                    {   int64_t a64 = ASL(bignum_digits64(a, 1), 31) |
-                                      bignum_digits(a)[0];
+                    {   int64_t a64 = ASL(old_bignum_digits64(a, 1), 31) |
+                                      old_bignum_digits(a)[0];
                         if (valid_as_fixnum(a64)) return fixnum_of_int(a64);
                     }
 // The leading digit of a bignum is in effect one bit shorter than the
@@ -588,12 +588,12 @@ LispObject gcd(LispObject a, LispObject b)
                     trace_printf("a0 = %d = %x\n", a0, a0);
 #endif
                     if ((a0 & 0x40000000) != 0)
-                        bignum_digits(a)[++new_lena] = 0;
+                        old_bignum_digits(a)[++new_lena] = 0;
                     lena = (bignum_length(a)-CELL)/4 - 1;
 #ifdef DEBUG_GCD_CODE
                     trace_printf("lena = %d\n", lena);
 #endif
-                    numhdr(a) = make_bighdr(new_lena+CELL/4+1);
+                    numhdr(a) = make_old_bighdr(new_lena+CELL/4+1);
                     if (SIXTY_FOUR_BIT)
                     {   lena |= 1;
                         new_lena |= 1;
@@ -603,24 +603,24 @@ LispObject gcd(LispObject a, LispObject b)
                         new_lena = (new_lena + 1) & ~(size_t)1;
                     }
                     if (new_lena != lena)
-                        *reinterpret_cast<Header *>(&bignum_digits(a)[new_lena+1]) =
-                            make_bighdr(lena - new_lena);
+                        *reinterpret_cast<Header *>(&old_bignum_digits(a)[new_lena+1]) =
+                            make_old_bighdr(lena - new_lena);
                     return a;
                 }
 // Another special case is if we have just discovered that the numbers were
 // co-prime.
                 else if (b0 == 1) return fixnum_of_int(1);
-                p = bignum_digits(b)[0];
+                p = old_bignum_digits(b)[0];
 // Here since B has only one digit I can move that into a simple
 // variable p. I now wish to set q to be (a%p) - or if A had only one
 // digit it would siuffice to set q to the value of the bignum A. I will
 // the be able to complete the GCD calculation using just 32-bit arithmetic.
-                if (new_lena == 0) q = bignum_digits(a)[0];
+                if (new_lena == 0) q = old_bignum_digits(a)[0];
                 else
-                {   q = bignum_digits(a)[new_lena] % p;
+                {   q = old_bignum_digits(a)[new_lena] % p;
                     while (new_lena > 0)
                         Ddivider(q, q,
-                                 bignum_digits(a)[--new_lena], p);
+                                 old_bignum_digits(a)[--new_lena], p);
                 }
                 if (p < q)
                 {   int32_t r = p;
@@ -717,7 +717,7 @@ LispObject lognot(LispObject a)
 // a bignum.  For bignums I implement ~a as -(a+1).
     if (is_fixnum(a))
         return static_cast<LispObject>((uintptr_t)a ^ ~(uintptr_t)XTAG_BITS);
-    else if (is_numbers(a) && is_bignum(a))
+    else if (is_numbers(a) && is_old_bignum(a))
     {   a = plus2(a, fixnum_of_int(1));
         return negate(a);
     }
@@ -790,14 +790,14 @@ LispObject ash(LispObject a, LispObject b)
 // be a bignum.
         }
     }
-    else if (!is_numbers(a) || !is_bignum(a))
+    else if (!is_numbers(a) || !is_old_bignum(a))
         return aerror("bad arg for lshift", a, b);
 // Bignum case here
     if (bb > 0)
     {   size_t lena = (bignum_length(a)-CELL)/4 - 1;
         size_t words = bb / 31;    // words to shift left by
         int32_t bits = bb % 31;     // bits to shift left by
-        int32_t msd = bignum_digits(a)[lena];
+        int32_t msd = old_bignum_digits(a)[lena];
         int32_t d0 = ASR(msd, (31 - bits));
         int32_t d1 = clear_top_bit(static_cast<uint32_t>(msd) << bits);
         size_t i, lenc = lena + words;
@@ -808,27 +808,27 @@ LispObject ash(LispObject a, LispObject b)
             lenc++, longer = true;
 // When I am shifting (left) I can work out exactly how long the resulting
 // bignum will be right at the start.
-        c = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, CELL+4*(lenc+1));
+        c = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, CELL+4*(lenc+1));
 // Before I do anything else I will fill the result-vector with zero, so that
 // the parts that do not get A copied in will end up in a proper state.  This
 // should include the word that pads the vector out to an even number of
 // words.
-        for (i=0; i<lenc; i++) bignum_digits(c)[i] = 0;
+        for (i=0; i<lenc; i++) old_bignum_digits(c)[i] = 0;
         if ((SIXTY_FOUR_BIT && ((lenc & 1) != 0)) ||
             (!SIXTY_FOUR_BIT && ((lenc & 1) == 0)))
-            bignum_digits(c)[lenc] = 0; // The spare word
+            old_bignum_digits(c)[lenc] = 0; // The spare word
         d0 = 0;
         for (i=0; i<=lena; i++)
-        {   d1 = bignum_digits(a)[i];
+        {   d1 = old_bignum_digits(a)[i];
 // The value of d0 here is positive, so there are no nasty issues of
 // logical vs arithmetic shifts to bother me.
-            bignum_digits(c)[words + i] =
+            old_bignum_digits(c)[words + i] =
                 (static_cast<uint32_t>(d0) >> (31 - bits)) |
                 clear_top_bit(static_cast<uint32_t>(d1) << bits);
             d0 = d1;
         }
-        if (longer) bignum_digits(c)[words+i] = ASR(d0, (31 - bits));
-        else if (msd < 0) bignum_digits(c)[words+i-1] |= ~0x7fffffff;
+        if (longer) old_bignum_digits(c)[words+i] = ASR(d0, (31 - bits));
+        else if (msd < 0) old_bignum_digits(c)[words+i-1] |= ~0x7fffffff;
         return c;
     }
     else
@@ -837,7 +837,7 @@ LispObject ash(LispObject a, LispObject b)
     {   size_t lena = (bignum_length(a)-CELL)/4 - 1;
         size_t words = (-bb) / 31;     // words to shift right by
         int32_t bits = (-bb) % 31;     // bits to shift right by
-        int32_t msd = bignum_digits(a)[lena];
+        int32_t msd = old_bignum_digits(a)[lena];
         int32_t d0 = ASR(msd, bits);
         int32_t d1 = clear_top_bit(static_cast<uint32_t>(msd) << (31 - bits));
 // Maybe at this stage I can tell that the result will be zero (or -1).
@@ -856,27 +856,27 @@ LispObject ash(LispObject a, LispObject b)
 // build it in a one or two-word bignum and then (if appropriate) extract the
 // fixnum value.  This is slightly wasteful, but I do not (at present)
 // view right-shifting a bignum to get a fixnum as super speed-critical.
-        c = get_basic_vector(TAG_NUMBERS, TYPE_BIGNUM, CELL+4*(lenc+1));
+        c = get_basic_vector(TAG_NUMBERS, TYPE_OLD_BIGNUM, CELL+4*(lenc+1));
         if ((SIXTY_FOUR_BIT && ((lenc & 1) != 0)) ||
-            (!SIXTY_FOUR_BIT && ((lenc & 1) == 0))) bignum_digits(c)[lenc] = 0;// The spare word
-        d0 = bignum_digits(a)[words];
+            (!SIXTY_FOUR_BIT && ((lenc & 1) == 0))) old_bignum_digits(c)[lenc] = 0;// The spare word
+        d0 = old_bignum_digits(a)[words];
         for (i=0; i<lenc; i++)
-        {   d1 = bignum_digits(a)[words+i+1];
-            bignum_digits(c)[i] =
+        {   d1 = old_bignum_digits(a)[words+i+1];
+            old_bignum_digits(c)[i] =
                 (static_cast<uint32_t>(d0) >> bits) |
                 clear_top_bit(static_cast<uint32_t>(d1) << (31 - bits));
             d0 = d1;
         }
         d1 = shorter ? msd : (msd < 0 ? -1 : 0);
-        bignum_digits(c)[i] =
+        old_bignum_digits(c)[i] =
             (d0 >> bits) | ASL(d1, (31 - bits));
 // Now I see if the result ought to be represented as a fixnum.
         if (SIXTY_FOUR_BIT && lenc == 1)
-        {   int64_t v = ASL(bignum_digits64(c,1), 31) | bignum_digits(c)[0];
+        {   int64_t v = ASL(old_bignum_digits64(c,1), 31) | old_bignum_digits(c)[0];
             if (valid_as_fixnum(v)) return fixnum_of_int(v);
         }
         else if (lenc == 0)
-        {   d0 = bignum_digits(c)[0];
+        {   d0 = old_bignum_digits(c)[0];
             if (valid_as_fixnum(d0)) return fixnum_of_int(d0);
         }
 // Drop through if a genuine bignum result is needed.
@@ -889,12 +889,12 @@ LispObject ash(LispObject a, LispObject b)
 // number - bignum or fixnum as relevant.
 
 LispObject shrink_bignum(LispObject a, size_t lena)
-{   int32_t msd = bignum_digits(a)[lena];
+{   int32_t msd = old_bignum_digits(a)[lena];
     size_t olen = lena;
     if (msd == 0)
     {   while (lena > 0)
         {   lena--;
-            msd = bignum_digits(a)[lena];
+            msd = old_bignum_digits(a)[lena];
             if (msd != 0) break;
         }
         if ((msd & 0x40000000) != 0) lena++;
@@ -902,31 +902,31 @@ LispObject shrink_bignum(LispObject a, size_t lena)
     else if (msd == -1)
     {   while (lena > 0)
         {   lena--;
-            msd = bignum_digits(a)[lena];
+            msd = old_bignum_digits(a)[lena];
             if (msd != 0x7fffffff) break;
         }
         if ((msd & 0x40000000) == 0) lena++;
-        else bignum_digits(a)[lena] = msd = msd | 0x80000000;
+        else old_bignum_digits(a)[lena] = msd = msd | 0x80000000;
     }
     if (lena == 0)
     {   if (valid_as_fixnum(msd)) return fixnum_of_int(msd);
     }
     if (SIXTY_FOUR_BIT && lena == 1)
-    {   int64_t v = ASL(bignum_digits64(a, 1), 31) | bignum_digits(a)[0];
+    {   int64_t v = ASL(old_bignum_digits64(a, 1), 31) | old_bignum_digits(a)[0];
         if (valid_as_fixnum(v)) return fixnum_of_int(v);
     }
     if (lena == olen) return a;
 // Here I had allocated too much space, so I have to trim it off and
 // put a dummy vector in to pad out the heap.
     numhdr(a) = numhdr(a) - pack_hdrlength(olen-lena);
-    msd = bignum_digits(a)[lena];
-    if ((msd & 0x40000000) != 0) bignum_digits(a)[lena] = msd | ~0x7fffffff;
-    if ((lena & 1) != 0) bignum_digits(a)[++lena] = 0;
+    msd = old_bignum_digits(a)[lena];
+    if ((msd & 0x40000000) != 0) old_bignum_digits(a)[lena] = msd | ~0x7fffffff;
+    if ((lena & 1) != 0) old_bignum_digits(a)[++lena] = 0;
     lena++;
     olen = (olen+1)|1;
     if (lena == olen) return a;
-    *reinterpret_cast<Header *>(&bignum_digits(a)[lena]) =
-        make_bighdr(olen-lena);
+    *reinterpret_cast<Header *>(&old_bignum_digits(a)[lena]) =
+        make_old_bighdr(olen-lena);
     return a;
 }
 
@@ -942,14 +942,14 @@ static LispObject logiorbb(LispObject a, LispObject b)
         b = c; lenb = lenc;
     }
     // Now b is at least as long as a
-    msd = bignum_digits(a)[lena];
+    msd = old_bignum_digits(a)[lena];
     if (msd < 0)
     {   a = copyb(a);
-        for (i=0; i<=lena; i++) bignum_digits(a)[i] |= bignum_digits(b)[i];
+        for (i=0; i<=lena; i++) old_bignum_digits(a)[i] |= old_bignum_digits(b)[i];
     }
     else
     {   b = copyb(b);
-        for (i=0; i<=lena; i++) bignum_digits(b)[i] |= bignum_digits(a)[i];
+        for (i=0; i<=lena; i++) old_bignum_digits(b)[i] |= old_bignum_digits(a)[i];
         if (lena != lenb) return shrink_bignum(b, lenb);
         a = b;
     }
@@ -962,8 +962,8 @@ static LispObject logiorib(LispObject a, LispObject b)
 // only need inspect the low one or two digits of a bignum.
     if ((intptr_t)a < 0)
     {   intptr_t v;
-        if (!SIXTY_FOUR_BIT) v = static_cast<int32_t>(bignum_digits(b)[0]);
-        else v = (intptr_t)ASL(bignum_digits64(b,1), 31) | bignum_digits(b)[0];
+        if (!SIXTY_FOUR_BIT) v = static_cast<int32_t>(old_bignum_digits(b)[0]);
+        else v = (intptr_t)ASL(old_bignum_digits64(b,1), 31) | old_bignum_digits(b)[0];
         return fixnum_of_int(int_of_fixnum(a) | v);
     }
     return logiorbb(make_fake_bignum(int_of_fixnum(a)), b);
@@ -973,12 +973,12 @@ LispObject logior2(LispObject a, LispObject b)
 {   if (is_fixnum(a))
     {   if (is_fixnum(b)) return static_cast<LispObject>((intptr_t)a |
                                      (intptr_t)b);
-        else if (is_numbers(b) && is_bignum(b)) return logiorib(a, b);
+        else if (is_numbers(b) && is_old_bignum(b)) return logiorib(a, b);
         else return aerror("bad arg for logior", a, b);
     }
-    else if (is_numbers(a) && is_bignum(a))
+    else if (is_numbers(a) && is_old_bignum(a))
     {   if (is_fixnum(b)) return logiorib(b, a);
-        else if (is_numbers(b) && is_bignum(b)) return logiorbb(a, b);
+        else if (is_numbers(b) && is_old_bignum(b)) return logiorbb(a, b);
         else return aerror("bad arg for logior", a, b);
     }
     else return aerror("bad arg for logior", a, b);
@@ -997,15 +997,15 @@ static LispObject logxorbb(LispObject a, LispObject b)
     }
     // Now b is at least as long as a
     b = copyb(b);
-    for (i=0; i<lena; i++) bignum_digits(b)[i] ^= bignum_digits(a)[i];
-    w = bignum_digits(a)[i];
-    if (lena == lenb) bignum_digits(b)[i] ^= w;
+    for (i=0; i<lena; i++) old_bignum_digits(b)[i] ^= old_bignum_digits(a)[i];
+    w = old_bignum_digits(a)[i];
+    if (lena == lenb) old_bignum_digits(b)[i] ^= w;
     else
-    {   bignum_digits(b)[i] ^= clear_top_bit(w);
+    {   old_bignum_digits(b)[i] ^= clear_top_bit(w);
         if ((w & 0x80000000U) != 0)
         {   for(i++; i<lenb; i++)
-                bignum_digits(b)[i] = clear_top_bit(~bignum_digits(b)[i]);
-            bignum_digits(b)[i] = ~bignum_digits(b)[i];
+                old_bignum_digits(b)[i] = clear_top_bit(~old_bignum_digits(b)[i]);
+            old_bignum_digits(b)[i] = ~old_bignum_digits(b)[i];
         }
     }
     return shrink_bignum(b, lenb);
@@ -1020,12 +1020,12 @@ LispObject logxor2(LispObject a, LispObject b)
     {   if (is_fixnum(b))
             return static_cast<LispObject>(((uintptr_t)a ^ (uintptr_t)b) +
                                            TAG_FIXNUM);
-        else if (is_numbers(b) && is_bignum(b)) return logxorib(a, b);
+        else if (is_numbers(b) && is_old_bignum(b)) return logxorib(a, b);
         else return aerror("bad arg for logxor", a, b);
     }
-    else if (is_numbers(a) && is_bignum(a))
+    else if (is_numbers(a) && is_old_bignum(a))
     {   if (is_fixnum(b)) return logxorib(b, a);
-        else if (is_numbers(b) && is_bignum(b)) return logxorbb(a, b);
+        else if (is_numbers(b) && is_old_bignum(b)) return logxorbb(a, b);
         else return aerror("bad arg for logxor", a, b);
     }
     else return aerror("bad arg for logxor", a, b);
@@ -1036,14 +1036,14 @@ LispObject logeqv2(LispObject a, LispObject b)
     {   if (is_fixnum(b))
             return static_cast<LispObject>((intptr_t)a ^ (intptr_t)b ^
                                            (intptr_t)fixnum_of_int(-1));
-        else if (is_numbers(b) && is_bignum(b))
+        else if (is_numbers(b) && is_old_bignum(b))
             return logxorbb(make_fake_bignum(~int_of_fixnum(a)), b);
         else return aerror("bad arg for logeqv", a, b);
     }
-    else if (is_numbers(a) && is_bignum(a))
+    else if (is_numbers(a) && is_old_bignum(a))
     {   if (is_fixnum(b))
             return logxorbb(make_fake_bignum(~int_of_fixnum(b)), a);
-        else if (is_numbers(b) && is_bignum(b))
+        else if (is_numbers(b) && is_old_bignum(b))
         {   b = lognot(b);
             return logxorbb(a, b);
         }
@@ -1064,14 +1064,14 @@ static LispObject logandbb(LispObject a, LispObject b)
         b = c; lenb = lenc;
     }
     // Now b is at least as long as a
-    msd = bignum_digits(a)[lena];
+    msd = old_bignum_digits(a)[lena];
     if (msd >= 0)
     {   a = copyb(a);
-        for (i=0; i<=lena; i++) bignum_digits(a)[i] &= bignum_digits(b)[i];
+        for (i=0; i<=lena; i++) old_bignum_digits(a)[i] &= old_bignum_digits(b)[i];
     }
     else
     {   b = copyb(b);
-        for (i=0; i<=lena; i++) bignum_digits(b)[i] &= bignum_digits(a)[i];
+        for (i=0; i<=lena; i++) old_bignum_digits(b)[i] &= old_bignum_digits(a)[i];
         if (lena != lenb) return shrink_bignum(b, lenb);
         a = b;
     }
@@ -1086,8 +1086,8 @@ static LispObject logandib(LispObject a, LispObject b)
 // words.
     if ((intptr_t)a >= 0)
     {   intptr_t v;
-        if (!SIXTY_FOUR_BIT) v = static_cast<int32_t>(bignum_digits(b)[0]);
-        else v = (intptr_t)ASL(bignum_digits64(b,1), 31) | bignum_digits(b)[0];
+        if (!SIXTY_FOUR_BIT) v = static_cast<int32_t>(old_bignum_digits(b)[0]);
+        else v = (intptr_t)ASL(old_bignum_digits64(b,1), 31) | old_bignum_digits(b)[0];
         return fixnum_of_int(int_of_fixnum(a) & v);
     }
     return logandbb(make_fake_bignum(int_of_fixnum(a)), b);
@@ -1097,12 +1097,12 @@ LispObject logand2(LispObject a, LispObject b)
 {   if (is_fixnum(a))
     {   if (is_fixnum(b)) return static_cast<LispObject>((intptr_t)a &
                                      (intptr_t)b);
-        else if (is_numbers(b) && is_bignum(b)) return logandib(a, b);
+        else if (is_numbers(b) && is_old_bignum(b)) return logandib(a, b);
         else return aerror("bad arg for logand", a, b);
     }
-    else if (is_numbers(a) && is_bignum(a))
+    else if (is_numbers(a) && is_old_bignum(a))
     {   if (is_fixnum(b)) return logandib(b, a);
-        else if (is_numbers(b) && is_bignum(b)) return logandbb(a, b);
+        else if (is_numbers(b) && is_old_bignum(b)) return logandbb(a, b);
         else return aerror("bad arg for logand", a, b);
     }
     else return aerror("bad arg for logand", a, b);

@@ -61,17 +61,17 @@ using namespace arithlib_implementation;
 // representation (taking care not to adjust an infinity or a NaN)
 
 double short_next_float(double a)
-{   if (!isfinite(a)) return a;
+{   if (!std::isfinite(a)) return a;
     return bit_cast<double>(bit_cast<uint64_t>(a) + 0x00000010'00000000);
 }
 
 double single_next_float(double a)
-{   if (!isfinite(a)) return a;
+{   if (!std::isfinite(a)) return a;
     return bit_cast<double>(bit_cast<uint64_t>(a) + 0x00000001'00000000);
 }
 
 double double_next_float(double a)
-{   if (!isfinite(a)) return a;
+{   if (!std::isfinite(a)) return a;
     return bit_cast<double>(bit_cast<uint64_t>(a) + 0x00000000'00000001);
 }
 
@@ -81,17 +81,17 @@ FLOAT_128 long_next_float(FLOAT_128 a)
 }
 
 double short_previous_float(double a)
-{   if (!isfinite(a)) return a;
+{   if (!std::isfinite(a)) return a;
     return bit_cast<double>(bit_cast<uint64_t>(a) - 0x00000010'00000000);
 }
 
 double single_previous_float(double a)
-{   if (!isfinite(a)) return a;
+{   if (!std::isfinite(a)) return a;
     return bit_cast<double>(bit_cast<uint64_t>(a) - 0x00000001'00000000);
 }
 
 double double_previous_float(double a)
-{   if (!isfinite(a)) return a;
+{   if (!std::isfinite(a)) return a;
     return bit_cast<double>(bit_cast<uint64_t>(a) - 0x00000000'00000001);
 }
 
@@ -297,8 +297,8 @@ LispObject Float::op(uint64_t *a)
 LispObject Float::op(Rat a)
 {   LispObject p = a.numerator(),
                q = a.denominator();
-    bool neg = BoolUnary(Minusp, p);
-    if (neg) p = Unary(Minus, p);
+    bool neg = G<gMinusp>(p);
+    if (neg) p = G<gMinus>(p);
     size_t lp = IntegerLength::op(p),
            lq = IntegerLength::op(q);
     uint64_t ptop = Top64Bits::op(p),
@@ -309,7 +309,7 @@ LispObject Float::op(Rat a)
 // just occasionally I will be off by 1 and need to adjust.
     zprintf("Float::op %d %.16x %.16x\n", shift, ptop, qtop);
     return aerror("float of rat not coded yet");
-//    return Unary(Float, a.numerator()) / Unary(Float, a.denominator());
+//    return G<gFloat>(a.numerator()) / G<gFloat>(a.denominator());
 }
 
 LispObject Float::op(Cpx a)
@@ -838,7 +838,7 @@ LispObject Fix::op(uint64_t *a)
 }
 
 LispObject Fix::op(Rat a)
-{   return Binary(Quotient, a.numerator(), a.denominator());
+{   return G<gQuotient>(a.numerator(), a.denominator());
 }
 
 LispObject Fix::op(Cpx a)
@@ -871,7 +871,7 @@ LispObject Truncate::op(uint64_t *a)
 }
 
 LispObject Truncate::op(Rat a)
-{   return Binary(Quotient, a.numerator(), a.denominator());
+{   return G<gQuotient>(a.numerator(), a.denominator());
 }
 
 LispObject Truncate::op(Cpx a)
@@ -904,7 +904,7 @@ LispObject Floor::op(uint64_t *a)
 }
 
 LispObject Floor::op(Rat a)
-{   return Binary(Quotient, a.numerator(), a.denominator());
+{   return G<gQuotient>(a.numerator(), a.denominator());
 // Need to round towards -infinity here.
 }
 
@@ -938,7 +938,7 @@ LispObject Ceiling::op(uint64_t *a)
 }
 
 LispObject Ceiling::op(Rat a)
-{   return Binary(Quotient, a.numerator(), a.denominator());
+{   return G<gQuotient>(a.numerator(), a.denominator());
 // need to truncate towards +infinity here
 }
 
@@ -972,7 +972,7 @@ LispObject Ftruncate::op(uint64_t *a)
 }
 
 LispObject Ftruncate::op(Rat a)
-{   return Binary(Quotient, a.numerator(), a.denominator());
+{   return G<gQuotient>(a.numerator(), a.denominator());
 }
 
 LispObject Ftruncate::op(Cpx a)
@@ -1004,7 +1004,7 @@ LispObject Ffloor::op(uint64_t *a)
 }
 
 LispObject Ffloor::op(Rat a)
-{   return Binary(Quotient, a.numerator(), a.denominator());
+{   return G<gQuotient>(a.numerator(), a.denominator());
 }
 
 LispObject Ffloor::op(Cpx a)
@@ -1036,7 +1036,7 @@ LispObject Fceiling::op(uint64_t *a)
 }
 
 LispObject Fceiling::op(Rat a)
-{   return Binary(Quotient, a.numerator(), a.denominator());
+{   return G<gQuotient>(a.numerator(), a.denominator());
 }
 
 LispObject Fceiling::op(Cpx a)
@@ -1728,7 +1728,7 @@ static LispObject Nlisp_fix_sub128(LispObject a, int roundmode)
         if (d < LF_C(0.0)) ii = -ii;
         return make_lisp_integer128(ii);
     }
-    return IBinary(LeftShift, make_lisp_integer128(ii), fixnum_of_int(x));
+    return G<gLeftShift>(make_lisp_integer128(ii), fixnum_of_int(x));
 }
 
 // This converts from a double to a Lisp integer, which will
@@ -1799,7 +1799,7 @@ static LispObject Nlisp_fix_sub(LispObject a, int roundmode)
 // Now d3 is in the range +- [2^54, 2^55) and so can be converted to
 // a 64-bit integer without any rounding. And x is the amount this
 // needs to be shifted left to yield the final result...
-    return IBinary(LeftShift, make_lisp_integer64(static_cast<int64_t>(d2)),
+    return G<gLeftShift>(make_lisp_integer64(static_cast<int64_t>(d2)),
                               fixnum_of_int(x));
 }
 
@@ -1808,8 +1808,8 @@ static LispObject Nlisp_fix_sub(LispObject a, int roundmode)
 
 LispObject Nlisp_fix_ratio(LispObject a, int roundmode)
 {   LispObject p = numerator(a), q = denominator(a), q1, r1, w;
-    q1 = Binary(Quotient, p, q);
-    r1 = Binary(Remainder, p, q);
+    q1 = G<gQuotient>(p, q);
+    r1 = G<gRemainder>(p, q);
 // The quotient is now in q1 and the remainder in r1. The original fraction
 // is still (p/q).
     switch (roundmode)
@@ -1819,30 +1819,30 @@ LispObject Nlisp_fix_ratio(LispObject a, int roundmode)
 // Here r1 is the eventual remainder. If it is less then -q/2 or greater
 // then q/2 I will need to adjust things. And if it is equal in either of
 // those edge cases I need to think even harder!
-            w = Binary(Times, r1, fixnum_of_int(2));
-            if (BoolUnary(Minusp, w)) w = Unary(Minus, w);
-            if (BoolBinary(Greaterp, w, q) ||
-                (BoolBinary(Eqn, w, q) && IBoolUnary(Oddp, q1)))
-            {   if (BoolUnary(Minusp, r1))
-                {   r1 = Binary(Plus, r1, q);
-                    q1 = Unary(Sub1, q1);
+            w = G<gTimes>(r1, fixnum_of_int(2));
+            if (G<gMinusp>(w)) w = G<gMinus>(w);
+            if (G<gGreaterp>(w, q) ||
+                (G<gEqn>(w, q) && G<gOddp>(q1)))
+            {   if (G<gMinusp>(r1))
+                {   r1 = G<gPlus>(r1, q);
+                    q1 = G<gSub1>(q1);
                 }
                 else
-                {   r1 = Binary(Difference, r1, q);
-                    q1 = Unary(Add1, q1);
+                {   r1 = G<gDifference>(r1, q);
+                    q1 = G<gAdd1>( q1);
                 }
             }
             break;
         case FIX_FLOOR:
-            if (BoolUnary(Minusp, r1))
-            {   r1 = Binary(Plus, r1, q);
-                q1 = Unary(Sub1, q1);
+            if (G<gMinusp>(r1))
+            {   r1 = G<gPlus>(r1, q);
+                q1 = G<gSub1>(q1);
             }
             break;
         case FIX_CEILING:
-            if (BoolUnary(Plusp, r1))
-            {   r1 = Binary(Difference, r1, q);
-                q1 = Unary(Add1, q1);
+            if (G<gPlusp>(r1))
+            {   r1 = G<gDifference>(r1, q);
+                q1 = G<gAdd1>( q1);
             }
             break;
     }
@@ -1855,7 +1855,7 @@ LispObject Nlisp_fix_ratio(LispObject a, int roundmode)
 
 LispObject Nlisp_fix(LispObject a, int roundmode)
 {   LispObject r = Nlisp_fix_sub(a, roundmode);
-    a = Binary(Difference, a, r);
+    a = G<gDifference>(a, r);
     mv_2 = a;
     return nvalues(r, 2);
 }
@@ -1868,38 +1868,38 @@ LispObject Nlisp_ifix(LispObject a, LispObject b, int roundmode)
 {
     LispObject r2, negb;
     if (is_float(a) || is_float(b))
-    {   a = Binary(Quotient, a, b);
+    {   a = G<gQuotient>(a, b);
 // If either argument was floating point then the quotient will be.
         LispObject r = Nlisp_fix(a, roundmode);
-        mv_2 = Binary(Times, mv_2, b);
+        mv_2 = G<gTimes>(mv_2, b);
         return nvalues(r, 2);
     }
-    LispObject q = Binary(Quotient, a, b);
-    LispObject r = Binary(Remainder, a, b);
+    LispObject q = G<gQuotient>(a, b);
+    LispObject r = G<gRemainder>(a, b);
     switch (roundmode)
     {   case FIX_TRUNCATE:
             break;
         case FIX_ROUND:
 // I will apply a round-to-nearest, with round-to-even to break ties.
-            negb = BoolUnary(Minus, b);
-            {   r2 = Binary(Times, r, fixnum_of_int(2));
+            negb = G<gMinus>(b);
+            {   r2 = G<gTimes>(r, fixnum_of_int(2));
             }
-            if (BoolBinary(Lessp, b, r2) ||
-                (BoolBinary(Eqn, b, r2) && IBoolUnary(Oddp, q))) goto increase_q;
-            if (BoolBinary(Lessp, r2, negb) ||
-                (BoolBinary(Eqn, r2, negb) && IBoolUnary(Oddp, q))) goto decrease_q;
+            if (G<gLessp>(b, r2) ||
+                (G<gEqn>(b, r2) && G<gOddp>(q))) goto increase_q;
+            if (G<gLessp>(r2, negb) ||
+                (G<gEqn>(r2, negb) && G<gOddp>(q))) goto decrease_q;
             break;
         case FIX_FLOOR:
-            if (!BoolUnary(Minusp, r)) break;
+            if (!G<gMinusp>(r)) break;
         decrease_q:
-            r = Binary(Plus, r, b);
-            q = Unary(Sub1, q);
+            r = G<gPlus>(r, b);
+            q = G<gSub1>(q);
             break;
         case FIX_CEILING:
-            if (!BoolUnary(Plusp, r)) break;
+            if (!G<gPlusp>(r)) break;
         increase_q:
-            r = Binary(Difference, r, b);
-            q = Unary(Add1, q);
+            r = G<gDifference>(r, b);
+            q = G<gAdd1>( q);
             break;
     }
     mv_2 = r;
@@ -1950,93 +1950,92 @@ LispObject Nscale_float(LispObject env, LispObject a, LispObject b)
 
 LispObject Nfloat(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return Unary(Float, a1);
+    return G<gFloat>(a1);
 }
 
 LispObject Nfloat(LispObject env, LispObject a1, LispObject a2)
 {   SingleValued fn;
-    return Binary(Float, a1, a2);
+    return G<gFloat>(a1, a2);
 }
 
 LispObject Nfix(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return Unary(Fix, a1);
+    return G<gFix>(a1);
 }
 
 LispObject Ntruncate(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return Unary(Truncate, a1);
+    return G<gTruncate>(a1);
 }
 
 LispObject Nfloor(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return Unary(Floor, a1);
+    return G<gFloor>(a1);
 }
 
 LispObject Nceiling(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return Unary(Ceiling, a1);
+    return G<gCeiling>(a1);
 }
 
 LispObject Nftruncate(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return Unary(Ftruncate, a1);
+    return G<gFtruncate>(a1);
 }
 
 LispObject Nffloor(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return Unary(Ffloor, a1);
+    return G<gFfloor>(a1);
 }
 
 LispObject Nfceiling(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return Unary(Fceiling, a1);
+    return G<gFceiling>(a1);
 }
 
 LispObject Ntruncate(LispObject env, LispObject a1, LispObject a2)
 {   SingleValued fn;
-    return Binary(Truncate, a1, a2);
+    return G<gTruncate>(a1, a2);
 }
 
 LispObject Nfloor(LispObject env, LispObject a1, LispObject a2)
 {   SingleValued fn;
-    return Binary(Floor, a1, a2);
+    return G<gFloor>(a1, a2);
 }
 
 LispObject Nceiling(LispObject env, LispObject a1, LispObject a2)
 {   SingleValued fn;
-    return Binary(Ceiling, a1, a2);
+    return G<gCeiling>(a1, a2);
 }
 
 LispObject Nftruncate(LispObject env, LispObject a1, LispObject a2)
 {   SingleValued fn;
-    return Binary(Ftruncate, a1, a2);
+    return G<gFtruncate>(a1, a2);
 }
 
 LispObject Nffloor(LispObject env, LispObject a1, LispObject a2)
 {   SingleValued fn;
-    return Binary(Ffloor, a1, a2);
+    return G<gFfloor>(a1, a2);
 }
 
 LispObject Nfceiling(LispObject env, LispObject a1, LispObject a2)
 {   SingleValued fn;
-    return Binary(Fceiling, a1,  a2);
+    return G<gFceiling>(a1,  a2);
 }
 
 LispObject Nfloat128(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return make_boxfloat128(Unary(Float128, a1));
+    return make_boxfloat128(G<gFloat128>(a1));
 }
 
 LispObject Nfrexp(LispObject env, LispObject a1)
 {   SingleValued fn;
-    return Unary(Frexp, a1);
+    aerror("Nfrexp not coded yet");
 }
 
 LispObject Nldexp(LispObject env, LispObject a1, LispObject a2)
 {   SingleValued fn;
-#pragma message "Nldexp"
-    return make_boxfloat(0.0);
+    aerror("Nldexp not coded yet");
 }
 
 LispObject Nmodf(LispObject env, LispObject a1)
@@ -2202,7 +2201,7 @@ LispObject Ninteger_decode_float(LispObject env, LispObject a)
         neg = true;
     }
     int x = 0;
-    d = frexp(d, x);
+    d = std::frexp(d, &x);
     a = make_lisp_integer64((int64_t)std::ldexp(d, 63));
     x -= 63;
 #ifdef COMMON
@@ -2218,8 +2217,8 @@ LispObject Ninteger_decode_float(LispObject env, LispObject a)
 // Arrange p and q to be integer such that gcd(p,q)==1 and d == p/q exactly.
 
 void float_to_rational(double d, LispObject& p, LispObject& q)
-{   if (isnan(d)) p = q = fixnum_of_int(0);    // 0/0 for a NaN
-    else if (isinf(d))
+{   if (std::isnan(d)) p = q = fixnum_of_int(0);    // 0/0 for a NaN
+    else if (std::isinf(d))
     {   p = fixnum_of_int(d > 0 ? 1 : -1);     // 1/0 or -1/0 for infinities
         q = fixnum_of_int(0);
     }

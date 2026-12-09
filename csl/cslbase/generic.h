@@ -120,13 +120,14 @@ using namespace arithlib_implementation;
 //      Bitneqv
 //      Bitnot
 //      Bitor
-//      CLeqn
+//      CLEqn
 //      CLQuotient
 //      Ceiling
 //      ClassicalTimes
 //      Difference
 //      Divide
 //      Eqn
+//      Evenp
 //      Expt
 //      Fceiling
 //      Ffloor
@@ -139,15 +140,23 @@ using namespace arithlib_implementation;
 //      Geq
 //      Greaterp
 //      Idifference
+//      IntegerLength
 //      Iplus
 //      Isqrt
 //      Itimes
 //      Lcmn
-//      Leftshift
+//      LeftShift
 //      Leq
 //      Lessp
+//      Logand
+//      LogCount
+//      Logor
+//      Logxor
+//      Logeqv
+//      Lognot
 //      Logbitp
 //      Long_float
+//      LowBit
 //      Minus
 //      Minusonep
 //      Minusp
@@ -160,14 +169,15 @@ using namespace arithlib_implementation;
 //      Modular_reciprocal
 //      Modular_times
 //      Modularnumber
-//      Neq
+//      Neqn
+//      Oddp
 //      Onep
 //      Plus
 //      Plusp
 //      Quotient
 //      Reciprocal
 //      Remainder
-//      Rightshift
+//      RightShift
 //      Round
 //      Safe_modular_reciprocal
 //      Setmodulus
@@ -178,7 +188,6 @@ using namespace arithlib_implementation;
 //      Sub1
 //      Times
 //      Truncate
-
 //      Zerop
 
 // Here I am going to use a mnemonic in function names:
@@ -234,12 +243,142 @@ inline auto G(LispObject a)
 extern void float_to_rational(double f, LispObject& p, LispObject& q);
 extern void float128_to_rational(FLOAT_128 f, LispObject& p, LispObject& q);
 
+
+// templated tend to need to be in header files = or at least where code
+// that relies on them can see full details.
+
+// On a 64-bit machine a fixnum can have a value with magnitude up to 2^60.
+// If you are on a 32-bit machine the limit is much lower, but that is not
+// a problem here!
+
+// Note that here the use of nextafter will never hit edge conditions such as
+// NaN, infinity, zero or denormalised numbers, because the values it is used on
+// are integers over 2^53 and under 2^60. But I must provide overloads that
+// cope with SMALL_FLOAT and FLOAT_128 and those will not want the "std::" prefix,
+// so it makes sense to "use" that "std::" versions so that the prefix is not needed
+// andwhere.
+
+using std::nextafter;
+
+// The type F will be SMALL_FLOAT, float, double or FLOAT_128.
+template <typename F>
+F float_fixnum(LispObject a, int round_mode=FIX_TRUNCATE)
+{   int64_t i = int_of_fixnum(a);
+    F d = (F)i;
+    int64_t i1 = (int64_t)d;
+    if (i1 == i) return d;     // This path always for FLOAT_128.
+// I will suppose that d might have rounded either up or down eg depending on the
+// sign of i. So I will adjust so that I end up with a floor so that I am in a
+// clear cut unambiguous situation. If I had rounded up I would have i1>i.
+    if (i1 > i)
+    {   d = nextafter(d, (F)(-1.0)/(F)0.0);
+        i1 = (int64_t)d;
+    }
+    switch (round_mode)
+    {
+    case FIX_FLOOR:
+        return d;
+    default:
+    case FIX_TRUNCATE:
+        if (i > 0) return d;
+        else return nextafter(d, (F)(1.0)/(F)0.0);
+    case FIX_ROUND:
+        {   F d2 = nextafter(d, (F)(1.0)/(F)0.0);
+            int i2 = (int64_t)d2;
+// I should now have i1 < i < i2
+            int e1 = i - i1;
+            int e2 = i2 - i;
+            if (e1 == e2)
+            {   if (ntz(i1) > ntz(i2)) return d;
+                else return d2;
+            }
+            else if (e1 < e2) return d;
+            else return d2;
+        }
+    case FIX_CEILING:
+        return nextafter(d, (F)(1.0)/(F)0.0);
+    }
+}
+
+template <typename F>
+double floor_fixnum(LispObject a)
+{   return float_fixnum<F>(FIX_FLOOR);
+}
+
+template <typename F>
+double truncate_fixnum(LispObject a)
+{   return float_fixnum<F>(FIX_TRUNCATE);
+}
+
+template <typename F>
+double round_fixnum(LispObject a)
+{   return float_fixnum<F>(FIX_ROUND);
+}
+
+template <typename F>
+double ceiling_fixnum(LispObject a)
+{   return float_fixnum<F>(FIX_CEILING);
+}
+
+template <typename F>
+F float_bignum(LispObject a)
+{   aerror("float of bignum not implemented yet");
+}
+
+template <typename F>
+F floor_bignum(LispObject a)
+{   return float_bignum<F>(FIX_FLOOR);
+}
+
+template <typename F>
+F truncate_bignum(LispObject a)
+{   return float_bignum<F>(FIX_TRUNCATE);
+}
+
+template <typename F>
+F round_bignum(LispObject a)
+{   return float_bignum<F>(FIX_ROUND);
+}
+
+template <typename F>
+F ceiling_bignum(LispObject a)
+{   return float_bignum<F>(FIX_CEILING);
+}
+
+template <typename F>
+F float_rational(LispObject p, LispObject q, int rounding_mode=FIX_TRUNCATE)
+{   aerror("float of rational not implemented yet");
+}
+
+template <typename F>
+F floor_rational(LispObject a)
+{   return float_rational<F>(FIX_FLOOR);
+}
+
+template <typename F>
+F truncate_rational(LispObject a)
+{   return float_rational<F>(FIX_TRUNCATE);
+}
+
+template <typename F>
+F round_rational(LispObject a)
+{   return float_rational<F>(FIX_ROUND);
+}
+
+template <typename F>
+F ceiling_rational(LispObject a)
+{   return float_rational<F>(FIX_CEILING);
+}
+// While this is still being developed there will be various cases not
+// implemented. If one of those is reached I will switch on backtraces and
+// report and error that notes the location of the missing code.
+
 #define pending() { Lenable_errorset(nil,                \
                                      fixnum_of_int(3),   \
                                      fixnum_of_int(3));  \
                     aerror(where(name)); }
 
-class Long_float_val
+class gLong_float_val
 {
 public:
     static constexpr const char* name = "long-float-val";
@@ -273,7 +412,7 @@ public:
     }
 };
 
-class Float_val
+class gFloat_val
 {
 public:
     static constexpr const char* name = "float-val";
@@ -285,7 +424,7 @@ public:
     {   return (double)int_of_fixnum(a);
     }
     static double B(LispObject a)
-    {   return 999.999;
+    {   pending();
     }
     static double S(double a)
     {   return (double)a;
@@ -299,6 +438,9 @@ public:
     static double L(FLOAT_128 a)
     {   return (double)a;
     }
+// Getting an accurate double preciison float from a ratio is a big messy.
+// One can not just float the numerator and denominator and divide since that
+// can do two rounding operations.
     static double R(LispObject p, LispObject q)
     {   pending();
     }
@@ -339,12 +481,12 @@ auto GX(LispObject a, LispObject b)
     if constexpr (op::flags & op_compare)
     {   if (is_ratio(a) && is_float(b))
         {   LispObject p, q;
-            float_to_rational(G<Float_val>(b), p, q);
+            float_to_rational(G<gFloat_val>(b), p, q);
             return op::RR(numerator(a), denominator(a), p, q);
         }
         else if (is_float(a) && is_ratio(b))
         {   LispObject p, q;
-            float_to_rational(G<Float_val>(a), p, q);
+            float_to_rational(G<gFloat_val>(a), p, q);
             return op::RR(p, q, numerator(b), denominator(b));
         }
     }
@@ -371,28 +513,28 @@ auto GX(LispObject a, LispObject b)
     }
     if (is_long_float(a))
     {   if (is_long_float(b)) return op::LL(long_float_val(a), long_float_val(b));
-        else return op::LL(long_float_val(a), G<Long_float_val>(b));
+        else return op::LL(long_float_val(a), G<gLong_float_val>(b));
     }
     else if (is_long_float(b))
-        return op::LL(G<Long_float_val>(a), long_float_val(b));
+        return op::LL(G<gLong_float_val>(a), long_float_val(b));
     if (is_double_float(a))
     {   if (is_double_float(b)) return op::DD(double_float_val(a), double_float_val(b));
-        else return op::DD(double_float_val(a), G<Float_val>(b));
+        else return op::DD(double_float_val(a), G<gFloat_val>(b));
     }
     else if (is_double_float(b))
-        return op::DD(G<Float_val>(a), double_float_val(b));
+        return op::DD(G<gFloat_val>(a), double_float_val(b));
     if (is_single_float(a))
     {   if (is_single_float(b)) return op::FF(single_float_val(a), single_float_val(b));
-        else return op::FF(single_float_val(a), G<Float_val>(b));
+        else return op::FF(single_float_val(a), G<gFloat_val>(b));
     }
     else if (is_single_float(b))
-        return op::FF(G<Float_val>(a), single_float_val(b));
+        return op::FF(G<gFloat_val>(a), single_float_val(b));
     if (is_short_float(a))
     {   if (is_short_float(b)) return op::SS(short_float_val(a), short_float_val(b));
-        else return op::SS(short_float_val(a), G<Float_val>(b));
+        else return op::SS(short_float_val(a), G<gFloat_val>(b));
     }
     else if (is_short_float(b))
-        return op::SS(G<Float_val>(a), short_float_val(b));
+        return op::SS(G<gFloat_val>(a), short_float_val(b));
 // The only legal cases that should remain involve rational numbers, combined
 // either with others of the same sort or with integers.
     if (is_ratio(a))
@@ -502,13 +644,13 @@ inline auto G(LispObject a, LispObject b)
             }
             else if (!is_complex(b))   
             {   return op::DD(
-                    double_float_val(a), G<Float_val>(b));
+                    double_float_val(a), G<gFloat_val>(b));
             }
         }
         else if (is_double_float(b)) LIKELY
         {   if (!is_complex(a))   
             {   return op::DD(
-                    G<Float_val>(a), double_float_val(b));
+                    G<gFloat_val>(a), double_float_val(b));
             }
         }
         return GX<op>(a, b);
@@ -522,6 +664,62 @@ inline LispObject csl_bignum(uint64_t* a)
 inline uint64_t* arithlib_bignum(LispObject a)
 {   return (uint64_t*)(a - TAG_NUMBERS + 8);
 }
+
+inline double next_short_float(double a)
+{   if (!std::isfinite(a)) return a;
+    float f = (float)a;
+    uint32_t w = bit_cast<uint32_t>(f);
+    f = bit_cast<float>(w + 0x10);
+    return (double)f; 
+}
+
+inline double previous_short_float(double a)
+{   if (!std::isfinite(a)) return a;
+    float f = (float)a;
+    uint32_t w = bit_cast<uint32_t>(f);
+    f = bit_cast<float>(w - 0x10);
+    return (double)f; 
+}
+
+inline double next_single_float(double a)
+{   if (!std::isfinite(a)) return a;
+    float f = (float)a;
+    uint32_t w = bit_cast<uint32_t>(f);
+    f = bit_cast<float>(w + 1);
+    return (double)f; 
+}
+
+inline double previous_single_float(double a)
+{   if (!std::isfinite(a)) return a;
+    float f = (float)a;
+    uint32_t w = bit_cast<uint32_t>(f);
+    f = bit_cast<float>(w - 1);
+    return (double)f; 
+}
+
+inline double next_double(double a)
+{   if (!std::isfinite(a)) return a;
+    uint64_t w = bit_cast<uint64_t>(a);
+    return bit_cast<double>(w + 1);
+}
+
+inline double previous_double(double a)
+{   if (!std::isfinite(a)) return a;
+    uint64_t w = bit_cast<uint64_t>(a);
+    return bit_cast<double>(w - 1);
+}
+
+//inline FLOAT_128 next_float128(FLOAT_128 a)
+//{   if (!isfinite(a)) return a;
+//    uint128_t w = bit_cast<uint128_t>(a);
+//    return bit_cast<FLOAT_128>(w + 1);
+//}
+
+//inline FLOAT_128 previous_float128(FLOAT_128 a)
+//{   if (!isfinite(a)) return a;
+//    uint128_t w = bit_cast<uint128_t>(f);
+//    return bit_cast<FLOAT_128>(w - 1);
+//}
 
 // Now the cases that are in general top-level use.
 
@@ -860,6 +1058,35 @@ public:
                          LispObject r2, LispObject i2);
 };
 
+class gEvenp
+{
+public:
+    static constexpr const char* name = "oddp";
+    static constexpr const unsigned int flags = op_int;
+
+    [[gnu::always_inline]]
+    static bool I(LispObject a)
+    {   return (a & 0x10) == 0;
+    }
+
+    static bool B(LispObject a)
+    {   uint64_t* p = arithlib_bignum(a);
+        return (p[0] & 1) == 0;
+    }
+
+    static bool S(double a);
+
+    static bool F(double a);
+
+    static bool D(double a);
+
+    static bool L(FLOAT_128 a);
+
+    static bool R(LispObject p, LispObject q);
+
+    static bool C(LispObject r, LispObject i);
+};
+
 class gExpt
 {
 public:
@@ -1059,24 +1286,24 @@ public:
         return std::fma(q, -quotient, p);
     }
 
-    static LispObject SS(double a, double b)
-    {   double q, r;
-        r = quotrem28(a, b, q);
-        return cons(make_boxfloat(q, WANT_SHORT_FLOAT),
+    static LispObject SS(double p, double q)
+    {   double r, quotient = 0.0;
+        r = quotrem28(p, q, quotient);
+        return cons(make_boxfloat(quotient, WANT_SHORT_FLOAT),
                     make_boxfloat(r, WANT_SHORT_FLOAT));
     }
 
-    static LispObject FF(double a, double b)
-    {   double q, r;
-        r = quotrem32(a, b, q);
-        return cons(make_boxfloat(q, WANT_SINGLE_FLOAT),
+    static LispObject FF(double p, double q)
+    {   double r, quotient = 0.0;
+        r = quotrem32(p, q, quotient);
+        return cons(make_boxfloat(quotient, WANT_SINGLE_FLOAT),
                     make_boxfloat(r, WANT_SINGLE_FLOAT));
     }
 
-    static LispObject DD(double a, double b)
-    {   double q, r;
-        r = quotrem(a, b, q);
-        return cons(make_boxfloat(q), make_boxfloat(r));
+    static LispObject DD(double p, double q)
+    {   double r, quotient = 0.0;
+        r = quotrem(p, q, quotient);
+        return cons(make_boxfloat(quotient), make_boxfloat(r));
     }
 
     static FLOAT_128 quotrem(FLOAT_128 p, FLOAT_128 q, FLOAT_128& quotient)
@@ -1084,10 +1311,10 @@ public:
         return fma(q, -r, p);
     }
 
-    static LispObject LL(FLOAT_128 a, FLOAT_128 b)
-    {   FLOAT_128 q, r;
-        r = quotrem(a, b, q);
-        return cons(make_boxfloat128(q), make_boxfloat128(r));
+    static LispObject LL(FLOAT_128 p, FLOAT_128 q)
+    {   FLOAT_128 r, quotient = LF_C(0.0);
+        r = quotrem(p, q, quotient);
+        return cons(make_boxfloat128(quotient), make_boxfloat128(r));
     }
  
     static LispObject RR(LispObject p1, LispObject q1,
@@ -1422,12 +1649,172 @@ public:
                          LispObject r2, LispObject i2);
 };
 
+class gLogand
+{
+public:
+    static constexpr const char* name = "logand";
+    static constexpr const unsigned int flags = op_int | op_commutes;
+
+    static LispObject II(LispObject a, LispObject b)
+    {   return a & b;
+    }
+
+// If I "AND" with a small positive number the result must be small. But if
+// I "AND" with a small negative value the answer can be about as big as the
+// other input.
+    static LispObject IB(LispObject a, LispObject b)
+    {   if (a >= 0)
+        {   uint64_t* bb = arithlib_bignum(b);
+            return a & (bb[0]<<4);
+        }
+        return arithlib_lowlevel::Logand::op(int_of_fixnum(a),
+                                             arithlib_bignum(b));        
+    }
+
+    static LispObject BI(LispObject a, LispObject b);
+
+    static LispObject BB(LispObject a, LispObject b)
+    {   return arithlib_lowlevel::Logand::op(
+            arithlib_bignum(a),
+            arithlib_bignum(b));
+    }
+};
+
 class gLogbitp
 {
 public:
     static constexpr const char* name = "logbitp";
-    static constexpr const unsigned int flags = 0;
+    static constexpr const unsigned int flags = op_int;
+
+    static LispObject II(LispObject a, LispObject b)
+    {   pending();
+    }
+
+    static LispObject IB(LispObject a, LispObject b)
+    {   pending();
+    }
+
+    static LispObject BI(LispObject a, LispObject b)
+    {   pending();
+    }
+
+    static LispObject BB(LispObject a, LispObject b)
+    {   pending();
+    }
 };
+
+class gLogeqv
+{
+public:
+    static constexpr const char* name = "logevq";
+    static constexpr const unsigned int flags = op_int | op_commutes;
+
+    static LispObject II(LispObject a, LispObject b)
+    {   return ~(a ^ b) ^ (TAG_FIXNUM ^ 0xf);
+    }
+
+// If I "AND" with a small positive number the result must be small. Niyt if
+// I "AND" with a small negative value the answer can be about as big as the
+// other input.
+    static LispObject IB(LispObject a, LispObject b)
+    {   return arithlib_lowlevel::Logeqv::op(int_of_fixnum(a),
+                                             arithlib_bignum(b));        
+    }
+
+    static LispObject BI(LispObject a, LispObject b);
+
+    static LispObject BB(LispObject a, LispObject b)
+    {   return arithlib_lowlevel::Logeqv::op(
+            arithlib_bignum(a),
+            arithlib_bignum(b));
+    }
+};
+
+class gLognot
+{
+public:
+    static constexpr const char* name = "lognot";
+    static constexpr const unsigned int flags = op_int;
+
+    [[gnu::always_inline]]
+    static LispObject I(LispObject a)
+    {   return a ^ ((-(uintptr_t)1)<<4);
+    }
+
+    static LispObject B(LispObject a)
+    {   return arithlib_lowlevel::Lognot::op(arithlib_bignum(a));
+    }
+
+    static LispObject S(double a);
+
+    static LispObject F(double a);
+
+    static LispObject D(double a);
+
+    static LispObject L(FLOAT_128 a);
+
+    static LispObject R(LispObject p, LispObject q);
+
+    static LispObject C(LispObject r, LispObject i);
+};
+
+class gLogor
+{
+public:
+    static constexpr const char* name = "logor";
+    static constexpr const unsigned int flags = op_int | op_commutes;
+
+    static LispObject II(LispObject a, LispObject b)
+    {   return a | b;
+    }
+
+// If I "OR" with a small negative number the result must be small. But if
+// I "OR" with a small positive value the answer can be about as big as the
+// other input.
+    static LispObject IB(LispObject a, LispObject b)
+    {   if (a < 0)
+        {   uint64_t* bb = arithlib_bignum(b);
+            return a | (bb[0]<<4);
+        }
+        return arithlib_lowlevel::Logor::op(int_of_fixnum(a),
+                                            arithlib_bignum(b));        
+    }
+
+    static LispObject BI(LispObject a, LispObject b);
+
+    static LispObject BB(LispObject a, LispObject b)
+    {   return arithlib_lowlevel::Logor::op(
+            arithlib_bignum(a),
+            arithlib_bignum(b));
+    }
+};
+
+class gLogxor
+{
+public:
+    static constexpr const char* name = "logxor";
+    static constexpr const unsigned int flags = op_int | op_commutes;
+
+    static LispObject II(LispObject a, LispObject b)
+    {   return (a ^ b) ^ TAG_FIXNUM;
+    }
+
+    static LispObject IB(LispObject a, LispObject b)
+    {   return arithlib_lowlevel::Logxor::op(int_of_fixnum(a),
+                                             arithlib_bignum(b));        
+    }
+
+    static LispObject BI(LispObject a, LispObject b);
+
+    static LispObject BB(LispObject a, LispObject b)
+    {   return arithlib_lowlevel::Logxor::op(
+            arithlib_bignum(a),
+            arithlib_bignum(b));
+    }
+};
+
+extern LispObject exact(double d);
+extern LispObject exact(FLOAT_128 d);
 
 class gLessp
 {
@@ -1497,10 +1884,6 @@ public:
     {   return arithlib_lowlevel::Lessp::op(arithlib_bignum(a), b);
     }   
 
-    static bool BL(LispObject a, FLOAT_128 b)
-    {   aerror("not done yet");
-    }
-
     static bool DI(double a, LispObject b)
     {   int64_t bb = int_of_fixnum(b);
         double db = (double)bb;
@@ -1518,8 +1901,16 @@ public:
     {   return arithlib_lowlevel::Lessp::op(a, arithlib_bignum(b));
     }   
 
+    static bool BL(LispObject a, FLOAT_128 b)
+    {   if (isnan(b)) return false;
+        else if (isinf(b)) return b > LF_C(0.0);
+        else return G<gLessp>(a, exact(b));
+    }
+
     static bool LB(FLOAT_128 a, LispObject b)
-    {   pending();
+    {   if (isnan(a)) return false;
+        else if (isinf(a)) return a < LF_C(0.0);
+        else return G<gLessp>(exact(a), b);
     }
 
     static bool SS(double a, double b)
@@ -1699,13 +2090,17 @@ public:
     }
  
     static LispObject RR(LispObject p1, LispObject q1,
-                         LispObject p2, LispObject q2);
+                         LispObject p2, LispObject q2)
+    {   pending();
+    }
 
     static LispObject CC(LispObject r1, LispObject i1,
-                         LispObject r2, LispObject i2);
+                         LispObject r2, LispObject i2)
+    {   pending();
+    }
 };
 
-class gCLeqn
+class gCLEqn
 {
 public:
     static constexpr const char* name = "CLeqn";
@@ -1745,13 +2140,17 @@ public:
     }
  
     static LispObject RR(LispObject p1, LispObject q1,
-                         LispObject p2, LispObject q2);
+                         LispObject p2, LispObject q2)
+    {   pending();
+    }
 
     static LispObject CC(LispObject r1, LispObject i1,
-                         LispObject r2, LispObject i2);
+                         LispObject r2, LispObject i2)
+    {   pending();
+    }
 };
 
-class gNeq
+class gNeqn
 {
 public:
     static constexpr const char* name = "neqn";
@@ -1791,10 +2190,64 @@ public:
     }
  
     static LispObject RR(LispObject p1, LispObject q1,
-                         LispObject p2, LispObject q2);
+                         LispObject p2, LispObject q2)
+    {   pending();
+    }
 
     static LispObject CC(LispObject r1, LispObject i1,
-                         LispObject r2, LispObject i2);
+                         LispObject r2, LispObject i2)
+    {   pending();
+    }
+};
+
+class gCLNeqn
+{
+public:
+    static constexpr const char* name = "clneqn";
+    static constexpr const unsigned int flags = 0;
+
+    [[gnu::always_inline]]
+    static LispObject II(LispObject a, LispObject b)
+    {   pending();
+    }
+
+    static LispObject IB(LispObject a, LispObject b)
+    {   pending();
+    }
+
+    static LispObject BI(LispObject a, LispObject b)
+    {   pending();
+    }
+
+    static LispObject BB(LispObject a, LispObject b)
+    {   pending();
+    }   
+
+    static LispObject SS(double a, double b)
+    {   pending();
+    }
+
+    static LispObject FF(double a, double b)
+    {   pending();
+    }
+
+    static LispObject DD(double a, double b)
+    {   pending();
+    }
+
+    static LispObject LL(FLOAT_128 a, FLOAT_128 b)
+    {   pending();
+    }
+ 
+    static LispObject RR(LispObject p1, LispObject q1,
+                         LispObject p2, LispObject q2)
+    {   pending();
+    }
+
+    static LispObject CC(LispObject r1, LispObject i1,
+                         LispObject r2, LispObject i2)
+    {   pending();
+    }
 };
 
 class gGeq
@@ -1961,44 +2414,38 @@ public:
                    LispObject p2, LispObject q2);
 };
 
-class gLeftshift
+class gLeftShift
 {
 public:
     static constexpr const char* name = "leftshift";
-    static constexpr const unsigned int flags = 0;
+    static constexpr const unsigned int flags = op_int;
 
     [[gnu::always_inline]]
     static LispObject II(LispObject a, LispObject b)
-    {   pending();
+    {   return arithlib_lowlevel::LeftShift::op(int_of_fixnum(a),
+                                                int_of_fixnum(b));
     }
 
     static LispObject IB(LispObject a, LispObject b)
-    {   pending();
+    {   aerror("leftshift by a nignum", b);
     }
 
     static LispObject BI(LispObject a, LispObject b)
-    {   pending();
+    {   return arithlib_lowlevel::LeftShift::op(arithlib_bignum(a),
+                                                int_of_fixnum(b));
     }
 
     static LispObject BB(LispObject a, LispObject b)
-    {   pending();
+    {   aerror("leftshify by a bignum", b);
     }   
 
-    static LispObject SS(double a, double b)
-    {   pending();
-    }
+    static LispObject SS(double a, double b);
 
-    static LispObject FF(double a, double b)
-    {   pending();
-    }
+    static LispObject FF(double a, double b);
 
-    static LispObject DD(double a, double b)
-    {   pending();
-    }
+    static LispObject DD(double a, double b);
 
-    static LispObject LL(FLOAT_128 a, FLOAT_128 b)
-    {   pending();
-    }
+    static LispObject LL(FLOAT_128 a, FLOAT_128 b);
  
     static LispObject RR(LispObject p1, LispObject q1,
                          LispObject p2, LispObject q2);
@@ -2007,44 +2454,38 @@ public:
                          LispObject r2, LispObject i2);
 };
 
-class gRightshift
+class gRightShift
 {
 public:
     static constexpr const char* name = "rightshift";
-    static constexpr const unsigned int flags = 0;
+    static constexpr const unsigned int flags = op_int;
 
     [[gnu::always_inline]]
     static LispObject II(LispObject a, LispObject b)
-    {   pending();
+    {   return arithlib_lowlevel::RightShift::op(int_of_fixnum(a),
+                                                 int_of_fixnum(b));
     }
 
     static LispObject IB(LispObject a, LispObject b)
-    {   pending();
+    {   aerror("rightshift by a bignum", b);
     }
 
     static LispObject BI(LispObject a, LispObject b)
-    {   pending();
+    {   return arithlib_lowlevel::RightShift::op(arithlib_bignum(a),
+                                                 int_of_fixnum(b));
     }
 
     static LispObject BB(LispObject a, LispObject b)
-    {   pending();
+    {   aerror("rightshift by a bignum", b);
     }   
 
-    static LispObject SS(double a, double b)
-    {   pending();
-    }
+    static LispObject SS(double a, double b);
 
-    static LispObject FF(double a, double b)
-    {   pending();
-    }
+    static LispObject FF(double a, double b);
 
-    static LispObject DD(double a, double b)
-    {   pending();
-    }
+    static LispObject DD(double a, double b);
 
-    static LispObject LL(FLOAT_128 a, FLOAT_128 b)
-    {   pending();
-    }
+    static LispObject LL(FLOAT_128 a, FLOAT_128 b);
  
     static LispObject RR(LispObject p1, LispObject q1,
                          LispObject p2, LispObject q2);
@@ -2143,6 +2584,34 @@ public:
 
     static LispObject CC(LispObject r1, LispObject i1,
                          LispObject r2, LispObject i2);
+};
+
+class gIntegerLength
+{
+public:
+    static constexpr const char* name = "integerlength";
+    static constexpr const unsigned int flags = op_int;
+
+    [[gnu::always_inline]]
+    static LispObject I(LispObject a)
+    {   pending();
+    }
+
+    static LispObject B(LispObject a)
+    {   pending();
+    }
+
+    static LispObject S(double a);
+
+    static LispObject F(double a);
+
+    static LispObject D(double a);
+
+    static LispObject L(FLOAT_128 a);
+
+    static LispObject R(LispObject p, LispObject q);
+
+    static LispObject C(LispObject r, LispObject i);
 };
 
 class gItimes
@@ -2421,6 +2890,76 @@ public:
                          LispObject r2, LispObject i2);
 };
 
+class gLogCount
+{
+public:
+    static constexpr const char* name = "logcount";
+    static constexpr const unsigned int flags = op_int;
+
+    [[gnu::always_inline]]
+    static LispObject I(LispObject a)
+    {   pending();
+    }
+
+    static LispObject B(LispObject a)
+    {   pending();
+    }
+
+    static LispObject S(double a);
+
+    static LispObject F(double a);
+
+    static LispObject D(double a);
+
+    static LispObject L(FLOAT_128 a);
+
+    static LispObject R(LispObject p, LispObject q);
+
+    static LispObject C(LispObject r, LispObject i);
+};
+
+class gLowBit
+{
+public:
+    static constexpr const char* name = "lowbit";
+    static constexpr const unsigned int flags = op_int;
+
+    [[gnu::always_inline]]
+    static LispObject I(LispObject a)
+    {   uint64_t w = int_of_fixnum(a);
+        int n = ntz(w);
+        return fixnum_of_int(n);
+    }
+
+    static LispObject B(LispObject a)
+    {   uint64_t* p = arithlib_bignum(a);
+// A bignum can not have the value zero, so there will be a digit in it that
+// is non-zero and I do not need to think about its total length.
+        int r = 0;
+        while (*p == 0)
+        {   p++;
+            r += 64;
+        }
+        return fixnum_of_int(r + ntz(*p));
+    }
+
+    static LispObject S(double a);
+
+    static LispObject F(double a);
+
+    static LispObject D(double a);
+
+    static LispObject L(FLOAT_128 a);
+
+    static LispObject R(LispObject p, LispObject q)
+    {   aerror("rational argument to lsb");
+    }
+
+    static LispObject C(LispObject r, LispObject i)
+    {   aerror("complex argument to lsb");
+    }
+};
+
 class gModular_plus
 {
 public:
@@ -2695,6 +3234,39 @@ public:
 
     static LispObject CC(LispObject r1, LispObject i1,
                          LispObject r2, LispObject i2);
+
+    static LispObject I(LispObject a)
+    {   pending();
+    }
+
+    static LispObject B(LispObject a)
+    {   pending();
+    }
+
+    static LispObject S(double a)
+    {   pending();
+    }
+
+    static LispObject F(double a)
+    {   pending();
+    }
+
+    static LispObject D(double a)
+    {   pending();
+    }
+
+    static LispObject L(FLOAT_128 a)
+    {   pending();
+    }
+
+    static LispObject R(LispObject p, LispObject q)
+    {   pending();
+    }
+
+    static LispObject C(LispObject r, LispObject i)
+    {   pending();
+    }
+
 };
 
 class gCeiling
@@ -2741,52 +3313,132 @@ public:
 
     static LispObject CC(LispObject r1, LispObject i1,
                          LispObject r2, LispObject i2);
+
+    static LispObject I(LispObject a)
+    {   pending();
+    }
+
+    static LispObject B(LispObject a)
+    {   pending();
+    }
+
+    static LispObject S(double a)
+    {   pending();
+    }
+
+    static LispObject F(double a)
+    {   pending();
+    }
+
+    static LispObject D(double a)
+    {   pending();
+    }
+
+    static LispObject L(FLOAT_128 a)
+    {   pending();
+    }
+
+    static LispObject R(LispObject p, LispObject q)
+    {   pending();
+    }
+
+    static LispObject C(LispObject r, LispObject i)
+    {   pending();
+    }
+
 };
+
+// In Common Lisp truncate(p, q) is expected to return the integer part
+// of p/q but to leave a remainder as a second result. Standard Lisp and
+// Reduce do not support functions with muliple results...
 
 class gTruncate
 {
 public:
-    static constexpr const char* name = "trunc";
+    static constexpr const char* name = "truncate";
     static constexpr const unsigned int flags = 0;
 
     [[gnu::always_inline]]
     static LispObject II(LispObject a, LispObject b)
-    {   pending();
+    {   if (a == MOST_NEGATIVE_FIXNUM &&
+            b == fixnum_of_int(-1))
+        {   return make_lisp_integer64(-(int64_t)int_of_fixnum(a));
+        }
+        intptr_t aa = int_of_fixnum(a);
+        intptr_t bb = int_of_fixnum(b);
+        if (bb == 0) aerror("Attempt to divide by zero");
+        return fixnum_of_int(aa / bb);
+
     }
 
     static LispObject IB(LispObject a, LispObject b)
-    {   pending();
+    {   return gQuotient::IB(a, b);
     }
 
     static LispObject BI(LispObject a, LispObject b)
-    {   pending();
+    {   return gQuotient::BI(a, b);
     }
 
     static LispObject BB(LispObject a, LispObject b)
-    {   pending();
+    {   return gQuotient::BB(a, b);
     }   
 
+// The code here does not allow for a/b needing to be a bignum. I can sort
+// that out but for now I just want something that handles the easy cases.
     static LispObject SS(double a, double b)
-    {   pending();
+    {   return fixnum_of_int((int64_t)(a/b));
     }
 
     static LispObject FF(double a, double b)
-    {   pending();
+    {   return fixnum_of_int((int64_t)(a/b));
     }
 
     static LispObject DD(double a, double b)
-    {   pending();
+    {   return fixnum_of_int((int64_t)(a/b));
     }
 
     static LispObject LL(FLOAT_128 a, FLOAT_128 b)
-    {   pending();
-    }
- 
+    {   return fixnum_of_int((int64_t)(a/b));
+    } 
+
     static LispObject RR(LispObject p1, LispObject q1,
                          LispObject p2, LispObject q2);
 
     static LispObject CC(LispObject r1, LispObject i1,
                          LispObject r2, LispObject i2);
+
+    static LispObject I(LispObject a)
+    {   return a;
+    }
+
+    static LispObject B(LispObject a)
+    {   pending();
+    }
+
+    static LispObject S(double a)
+    {   pending();
+    }
+
+    static LispObject F(double a)
+    {   pending();
+    }
+
+    static LispObject D(double a)
+    {   pending();
+    }
+
+    static LispObject L(FLOAT_128 a)
+    {   pending();
+    }
+
+    static LispObject R(LispObject p, LispObject q)
+    {   pending();
+    }
+
+    static LispObject C(LispObject r, LispObject i)
+    {   pending();
+    }
+
 };
 
 class gRound
@@ -2833,6 +3485,39 @@ public:
 
     static LispObject CC(LispObject r1, LispObject i1,
                          LispObject r2, LispObject i2);
+
+    static LispObject I(LispObject a)
+    {   pending();
+    }
+
+    static LispObject B(LispObject a)
+    {   pending();
+    }
+
+    static LispObject S(double a)
+    {   pending();
+    }
+
+    static LispObject F(double a)
+    {   pending();
+    }
+
+    static LispObject D(double a)
+    {   pending();
+    }
+
+    static LispObject L(FLOAT_128 a)
+    {   pending();
+    }
+
+    static LispObject R(LispObject p, LispObject q)
+    {   pending();
+    }
+
+    static LispObject C(LispObject r, LispObject i)
+    {   pending();
+    }
+
 };
 
 class gFfloor
@@ -2879,6 +3564,39 @@ public:
 
     static LispObject CC(LispObject r1, LispObject i1,
                          LispObject r2, LispObject i2);
+
+    static LispObject I(LispObject a)
+    {   pending();
+    }
+
+    static LispObject B(LispObject a)
+    {   pending();
+    }
+
+    static LispObject S(double a)
+    {   pending();
+    }
+
+    static LispObject F(double a)
+    {   pending();
+    }
+
+    static LispObject D(double a)
+    {   pending();
+    }
+
+    static LispObject L(FLOAT_128 a)
+    {   pending();
+    }
+
+    static LispObject R(LispObject p, LispObject q)
+    {   pending();
+    }
+
+    static LispObject C(LispObject r, LispObject i)
+    {   pending();
+    }
+
 };
 
 class gFceiling
@@ -2925,6 +3643,39 @@ public:
 
     static LispObject CC(LispObject r1, LispObject i1,
                          LispObject r2, LispObject i2);
+
+    static LispObject I(LispObject a)
+    {   pending();
+    }
+
+    static LispObject B(LispObject a)
+    {   pending();
+    }
+
+    static LispObject S(double a)
+    {   pending();
+    }
+
+    static LispObject F(double a)
+    {   pending();
+    }
+
+    static LispObject D(double a)
+    {   pending();
+    }
+
+    static LispObject L(FLOAT_128 a)
+    {   pending();
+    }
+
+    static LispObject R(LispObject p, LispObject q)
+    {   pending();
+    }
+
+    static LispObject C(LispObject r, LispObject i)
+    {   pending();
+    }
+
 };
 
 class gFtruncate
@@ -2971,6 +3722,39 @@ public:
 
     static LispObject CC(LispObject r1, LispObject i1,
                          LispObject r2, LispObject i2);
+
+    static LispObject I(LispObject a)
+    {   pending();
+    }
+
+    static LispObject B(LispObject a)
+    {   pending();
+    }
+
+    static LispObject S(double a)
+    {   pending();
+    }
+
+    static LispObject F(double a)
+    {   pending();
+    }
+
+    static LispObject D(double a)
+    {   pending();
+    }
+
+    static LispObject L(FLOAT_128 a)
+    {   pending();
+    }
+
+    static LispObject R(LispObject p, LispObject q)
+    {   pending();
+    }
+
+    static LispObject C(LispObject r, LispObject i)
+    {   pending();
+    }
+
 };
 
 class gFround
@@ -3017,13 +3801,7 @@ public:
 
     static LispObject CC(LispObject r1, LispObject i1,
                          LispObject r2, LispObject i2);
-};
 
-class gAdd1
-{
-public:
-    static constexpr const char* name = "add1";
-    static constexpr const unsigned int flags = 0;
     static LispObject I(LispObject a)
     {   pending();
     }
@@ -3054,6 +3832,53 @@ public:
 
     static LispObject C(LispObject r, LispObject i)
     {   pending();
+    }
+
+};
+
+class gAdd1
+{
+public:
+    static constexpr const char* name = "add1";
+    static constexpr const unsigned int flags = 0;
+
+    static LispObject I(LispObject a)
+    {   intptr_t c;
+        if (!__builtin_add_overflow(a, 0x10, &c))
+            LIKELY
+            return c;
+        uint64_t* r = reserve(1);
+        r[0] = int_of_fixnum(MOST_POSITIVE_FIXNUM) + 1;
+        return confirmSize(r, 1, 1);
+    }
+
+    static LispObject B(LispObject a)
+    {   return arithlib_lowlevel::Plus::op(arithlib_bignum(a), 1);
+    }
+
+    static LispObject S(double a)
+    {   return make_boxfloat(a + 1.0, WANT_SHORT_FLOAT);
+    }
+
+    static LispObject F(double a)
+    {   return make_boxfloat(a + 1.0, WANT_SINGLE_FLOAT);
+    }
+
+    static LispObject D(double a)
+    {   return make_boxfloat(a + 1.0);
+    }
+
+    static LispObject L(FLOAT_128 a)
+    {   return make_boxfloat128(a + LF_C(1.0));
+    }
+
+    static LispObject R(LispObject p, LispObject q)
+    {   p = G<gPlus>(p, q);
+        return make_ratio(p, q);
+    }
+
+    static LispObject C(LispObject r, LispObject i)
+    {   return make_complex(G<gAdd1>(r), i);
     }
 };
 
@@ -3062,36 +3887,44 @@ class gSub1
 public:
     static constexpr const char* name = "sub1";
     static constexpr const unsigned int flags = 0;
+
     static LispObject I(LispObject a)
-    {   pending();
+    {   intptr_t c;
+        if (!__builtin_sub_overflow(a, 0x10, &c))
+            LIKELY
+            return c;
+        uint64_t* r = reserve(1);
+        r[0] = int_of_fixnum(MOST_NEGATIVE_FIXNUM) - 1;
+        return confirmSize(r, 1, 1);
     }
 
     static LispObject B(LispObject a)
-    {   pending();
+    {   return arithlib_lowlevel::Difference::op(arithlib_bignum(a), 1);
     }
 
     static LispObject S(double a)
-    {   pending();
+    {   return make_boxfloat(a - 1.0, WANT_SHORT_FLOAT);
     }
 
     static LispObject F(double a)
-    {   pending();
+    {   return make_boxfloat(a - 1.0, WANT_SINGLE_FLOAT);
     }
 
     static LispObject D(double a)
-    {   pending();
+    {   return make_boxfloat(a - 1.0);
     }
 
     static LispObject L(FLOAT_128 a)
-    {   pending();
+    {   return make_boxfloat128(a - LF_C(1.0));
     }
 
     static LispObject R(LispObject p, LispObject q)
-    {   pending();
+    {   p = G<gDifference>(p, q);
+        return make_ratio(p, q);
     }
 
     static LispObject C(LispObject r, LispObject i)
-    {   pending();
+    {   return make_complex(G<gSub1>(r), i);
     }
 };
 
@@ -3133,6 +3966,35 @@ public:
     static bool C(LispObject r, LispObject i)
     {   return G<gZerop>(r) && G<gZerop>(i);
     }
+};
+
+class gOddp
+{
+public:
+    static constexpr const char* name = "oddp";
+    static constexpr const unsigned int flags = op_int;
+
+    [[gnu::always_inline]]
+    static bool I(LispObject a)
+    {   return (a & 0x10) != 0;
+    }
+
+    static bool B(LispObject a)
+    {   uint64_t* p = arithlib_bignum(a);
+        return (p[0] & 1) != 0;
+    }
+
+    static bool S(double a);
+
+    static bool F(double a);
+
+    static bool D(double a);
+
+    static bool L(FLOAT_128 a);
+
+    static bool R(LispObject p, LispObject q);
+
+    static bool C(LispObject r, LispObject i);
 };
 
 class gOnep
@@ -3726,6 +4588,7 @@ class gFloat
 public:
     static constexpr const char* name = "float";
     static constexpr const unsigned int flags = 0;
+
     static LispObject I(LispObject a)
     {   pending();
     }
@@ -3755,6 +4618,124 @@ public:
     }
 
     static LispObject C(LispObject r, LispObject i)
+    {   pending();
+    }
+
+    static LispObject II(LispObject p, LispObject q)
+    {   pending();
+    }
+
+    static LispObject IB(LispObject p, LispObject q)
+    {   pending();
+    }
+
+    static LispObject BI(LispObject p, LispObject q)
+    {   pending();
+    }
+
+    static LispObject BB(LispObject p, LispObject q)
+    {   pending();
+    }
+
+    static LispObject SS(LispObject p, LispObject q)
+    {   pending();
+    }
+
+    static LispObject FF(LispObject p, LispObject q)
+    {   pending();
+    }
+
+    static LispObject DD(LispObject p, LispObject q)
+    {   pending();
+    }
+
+    static LispObject LL(LispObject p, LispObject q)
+    {   pending();
+    }
+
+    static LispObject RR(LispObject p1, LispObject q1, LispObject p2, LispObject q2)
+    {   pending();
+    }
+
+    static LispObject CC(LispObject rp, LispObject ip,
+                         LispObject rq, LispObject iq)
+    {   pending();
+    }
+
+};
+
+class gRawFloat32
+{
+public:
+    static constexpr const char* name = "rawfloat32";
+    static constexpr const unsigned int flags = 0;
+    static float I(LispObject a)
+    {   pending();
+    }
+
+    static float B(LispObject a)
+    {   pending();
+    }
+
+    static float S(double a)
+    {   pending();
+    }
+
+    static float F(double a)
+    {   pending();
+    }
+
+    static float D(double a)
+    {   pending();
+    }
+
+    static float L(FLOAT_128 a)
+    {   pending();
+    }
+
+    static float R(LispObject p, LispObject q)
+    {   pending();
+    }
+
+    static float C(LispObject r, LispObject i)
+    {   pending();
+    }
+};
+
+class gRawFloat
+{
+public:
+    static constexpr const char* name = "rawfloat";
+    static constexpr const unsigned int flags = 0;
+    static double I(LispObject a)
+    {   pending();
+    }
+
+    static double B(LispObject a)
+    {   pending();
+    }
+
+    static double S(double a)
+    {   pending();
+    }
+
+    static double F(double a)
+    {   pending();
+    }
+
+    static double D(double a)
+    {   pending();
+    }
+
+    static double L(FLOAT_128 a)
+    {   pending();
+    }
+
+    static double R(LispObject p, LispObject q)
+    {   pending();
+    }
+
+    static double C(LispObject r, LispObject i)
     {   pending();
     }
 };
@@ -3869,6 +4850,44 @@ public:
     }
 
     static LispObject C(LispObject r, LispObject i)
+    {   pending();
+    }
+};
+
+class gFloat128
+{
+public:
+    static constexpr const char* name = "float128";
+    static constexpr const unsigned int flags = 0;
+    static FLOAT_128 I(LispObject a)
+    {   pending();
+    }
+
+    static FLOAT_128 B(LispObject a)
+    {   pending();
+    }
+
+    static FLOAT_128 S(double a)
+    {   pending();
+    }
+
+    static FLOAT_128 F(double a)
+    {   pending();
+    }
+
+    static FLOAT_128 D(double a)
+    {   pending();
+    }
+
+    static FLOAT_128 L(FLOAT_128 a)
+    {   pending();
+    }
+
+    static FLOAT_128 R(LispObject p, LispObject q)
+    {   pending();
+    }
+
+    static FLOAT_128 C(LispObject r, LispObject i)
     {   pending();
     }
 };
