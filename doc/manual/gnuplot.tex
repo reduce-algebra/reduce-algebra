@@ -258,21 +258,38 @@ plot(1/(x^2+y^2), x=(0.1 .. 5), y=(0.1 .. 5),
       Defaults are $s_x=1,s_y=1$.  Note that scaling factors greater
       than 1 will often cause the picture to be too big for the
       window.
-    \item \texttt{size="ratio -1"}: set the scales so that the unit
-      has the same length on both the $x$ and $y$ axes, which is
-      essential for geometrical plots to look correct, e.g.
+    \item \texttt{size="ratio -1"}: set the scales for a 2D plot
+      (only) so that the unit has the same length on both the $x$ and
+      $y$ axes, which is essential for geometrical plots to look
+      correct, e.g.
 \begin{verbatim}
 plot(x^2+y^2-1=0, x=(-2 .. 2), y=(-2 .. 2),
    size="ratio -1");
 \end{verbatim}
     \end{itemize}
-  \item \texttt{view="r\_x,r\_z"}: set the viewpoint in 3 dimensions by turning
-    the object around the $x$ or $z$ axis; the values are degrees (integers).
-    Defaults are $r_x=60,r_z=30$.
+  \item \texttt{view=<string>}: set the view of a 3D plot via the
+    {\Gnuplot} command \texttt{set view <string>}, for example\ldots
+    \begin{itemize}
+    \item \texttt{view="r\_x,r\_z"}: set the viewpoint in 3 dimensions by turning
+      the object around the $x$ or $z$ axis; the values are degrees (integers).
+      Defaults are $r_x=60,r_z=30$.
 \begin{verbatim}
 plot(1/(x^2+y^2), x=(0.1 .. 5), y=(0.1 .. 5),
    view="30,130");
 \end{verbatim}
+    \item \texttt{view="equal xy"}: force the unit length of the $x$
+      and $y$ axes to be on the same scale, and choose that scale so
+      that the plot will fit on the page.  This is the 3D equivalent
+      of the 2D option \texttt{size="ratio -1"}.
+    \item \texttt{view="equal xyz"}: additionally, set the $z$ axis
+      scale to match the $x$ and $y$ axes; however there is no
+      guarantee that the current $z$ axis range will fit within the
+      plot boundary.
+    \item It is possible to exercise more precise control of the
+      scaling with an option such as \texttt{view=",,0.5,3"}, which
+      means shrink the overall scale by a factor of $0.5$ after
+      expanding the $z$ scale by a factor of $3$.
+    \end{itemize}
   \item \texttt{logscale}: set all axes to use logarithmic scales.
   \item \texttt{contour} resp.\ \texttt{nocontour}: in 3 dimensions an
     additional contour map is drawn (default: \texttt{nocontour}).
