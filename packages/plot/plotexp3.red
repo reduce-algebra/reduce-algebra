@@ -130,15 +130,10 @@ symbolic procedure ploteval3xy1pts
         %   if 0<j and j<nx and 0<i and i<ny then
         %      w:={xx-dx,xx+dx,yy-dy,yy+dy}.w;
         % >>;
-        if null u then <<
-           if 0<j and j<nx and 0<i and i<ny then
-              w:={xx-dx,xx+dx,yy-dy,yy+dy}.w;
-        >> else <<
-           % Use bounds on function value, which are always numerical:
-           if eqcar(u,'overflow) then u := cdr u; % +/- plotmax!*
-           if u > zhi then u := zhi
-           else if u < zlo then u := zlo;
-        >>;
+
+        % gnuplot ignores a point with a z value of NaN, so...
+        if null u or eqcar(u,'overflow) or u > zhi or u < zlo then
+           u := "NaN";
         {t,t,xx,yy,u}
        >>
      >>;
