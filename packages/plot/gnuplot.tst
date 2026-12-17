@@ -33,8 +33,7 @@ plot(1/(x^2+y^2),x=(-0.5 .. 0.5),y=(-0.5 .. 0.5),z=(0 .. 100),
 plot(sinh(x*y)/sinh(2*x*y), hidden3d);
 
 % The following function has unpleasant singularities and is difficult
-% to plot, but this version does not show the correct symmetry,
-% whereas the plot produced by gnuplot directly does.
+% to plot:
 plot(1/(x*y), hidden3d);
 
 % Parametric curves and surfaces
@@ -47,8 +46,8 @@ plot(point(sin(u)*cos(v),sin(u)*sin(v),cos(u)),
 
 plot(x^3+y^3-3*x*y={0,1,2,3},x=(-2.5 .. 2),y=(-5 .. 5));
 
-% The following plot appears as a stack of 2D plots with constant x
-% values, whereas it should (presumably) be a grid:
+% The following plot used to appear as a stack of 2D plots with
+% constant x values, but now at least it appears as a grid:
 plot(x^2+y^2+z^2-1=0,x=(-1 .. 1),y=(-1 .. 1),points=40);
 
 % Equations and parts
@@ -109,6 +108,44 @@ lisp(ikeda := ikeda(20000))$
 plot(ikeda, style=points);
 plot(ikeda, style=dots);
 plot(ikeda, style=errorbars);
+
+
+% The following implicit surface plot of a sphere used to appear as a
+% stack of 2D plots with constant x values, whereas now at least it
+% looks like two not-very-smooth ragged-edged surfaces:
+plot(x^2+y^2+z^2-1 = 0, x = -1 .. 1, y = -1 .. 1,
+   view = "equal xyz", hidden3d, points = 40);
+
+% This version, specifying the z range explicitly, is much smoother
+% because the sampling interval along the z axis is 10 times smaller,
+% but it is still ragged-edged:
+plot(x^2+y^2+z^2-1 = 0, x = -1 .. 1, y = -1 .. 1, z = -1 .. 1,
+   view = "equal xyz", hidden3d, points = 40);
+
+% This explicit surface plot of a hemisphere is OK except that the
+% plot includes the plane z=0 outside the hemisphere:
+plot(repart sqrt(1-x^2-y^2), x = -1 .. 1, y = -1 .. 1,
+   view = "equal xyz", hidden3d, points = 40);
+
+% This version of a sphere avoids the plane z=0 but is still ragged
+% near z=0.  (A point with a z-value of NaN is not plotted.)
+
+operator hemisphere;
+let hemisphere(~x,~y) => sqrt(1-x^2-y^2)
+      when numberp x and numberp y and 1-x^2-y^2 >= 0,
+   hemisphere(~x,~y) => !N!a!N
+      when numberp x and numberp y and 1-x^2-y^2 < 0;
+
+plot(hemisphere(x,y), -hemisphere(x,y), x = -1 .. 1, y = -1 .. 1,
+   view = "equal xyz", hidden3d, points = 40);
+
+% This plot shows some spurious lines:
+plot(x^2+y^2+z^2-1 = 0, x = -1 .. 1, y = -1 .. 1, z = -1 .. 1,
+   view = "equal xyz", hidden3d, pm3d, points = 40);
+
+% This plot shows a spurious plane:
+plot(x^2+y^2-z^2-1 = 0, x = -2 .. 2, y = -2 .. 2, z = -2 .. 2,
+   view = "equal xyz", hidden3d, pm3d, points = 40);
 
 plotreset;
 

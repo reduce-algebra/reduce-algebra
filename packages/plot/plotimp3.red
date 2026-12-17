@@ -96,7 +96,9 @@ symbolic procedure ploteval3impl1(f,x,xlo,xhi,y,ylo,yhi,z,zlo,zhi);
           done:=done or found;
           q:=qq;
         >>;
-        {t,t,car pt,cadr pt,found}
+        % FJW, December 2026.
+        % gnuplot ignores a point with a z value of NaN, so ...
+        {t,t,car pt,cadr pt,found or "NaN"}
        >>;
      if done then l:=w.l;
     >>;
