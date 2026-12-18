@@ -1,12 +1,12 @@
 ;;; reduce-mode.el --- Major mode to edit REDUCE computer-algebra code  -*- lexical-binding:t -*-
 
-;; Copyright (C) 1998-2001, 2012, 2017-2019, 2022-2025 Francis J. Wright
+;; Copyright (C) 1998-2001, 2012, 2017-2019, 2022-2026 Francis J. Wright
 
 ;; Author: Francis J. Wright <https://sites.google.com/site/fjwcentaur>
 ;; Created: late 1992
-;; Time-stamp: <2025-04-10 17:19:01 franc>
+;; Time-stamp: <2026-12-08 17:46:35 franc>
 ;; Homepage: https://reduce-algebra.sourceforge.io/reduce-ide/
-;; Package-Version: 1.14
+;; Package-Version: 1.15
 ;; Package-Requires: (cl-lib)
 
 ;; This file is part of REDUCE IDE.
@@ -37,6 +37,8 @@
 
 ;;;###autoload
 (add-to-list 'auto-mode-alist '("\\.\\(?:red\\|tst\\)\\'" . reduce-mode))
+;;;###autoload
+(add-to-list 'auto-mode-alist '("\\.rlg\\'" . reduce-view-mode))
 
 ;; To turn on only REDUCE font-lock mode by default include
 ;; (add-hook 'reduce-mode-hook 'turn-on-font-lock)
@@ -49,7 +51,9 @@
 ;;  make skipping comment statements configurable (?)
 ;;  add RLisp88 support (?)
 ;;  more structure templates (?) – while, repeat
+
 
+
 ;;; Code:
 (eval-when-compile (require 'cl-lib))
 
@@ -85,9 +89,11 @@ Precisely, a single white space (including newline), or a single
 
 ;;;###autoload
 (defgroup reduce nil
-  "Support for editing and running REDUCE code."
+  "Support for editing and running REDUCE code.
+Note that REDUCE mode inherits from `prog-mode'."
   :tag "REDUCE"
   :group 'languages
+  :link '(custom-group-link prog-mode)
   :link '(custom-manual "(reduce-ide)Top")
   :link '(url-link "https://reduce-algebra.sourceforge.io/reduce-ide/"))
 
@@ -108,7 +114,7 @@ Precisely, a single white space (including newline), or a single
 
 (defgroup reduce-run nil
   "Support for running REDUCE code.
-Note that REDUCE Run inherits from comint."
+Note that REDUCE Run inherits from `comint'."
   :tag "REDUCE Run"
   :group 'reduce
   :link '(custom-group-link comint)
@@ -116,25 +122,90 @@ Note that REDUCE Run inherits from comint."
   :load "reduce-run")
 
 (defcustom reduce-mode-load-hook
-  '((lambda () (require 'reduce-extra)))
-  "List of functions to be called when REDUCE mode is loaded.
+  '((lambda () (require 'reduce-extra nil t)))
+  "List of functions to be called after REDUCE mode is loaded.
 It can be used to customize buffer-independent features of REDUCE mode
-such as keybindings.  By default it loads ‘reduce-extra’."
+such as keybindings, or load extensions.  By default it loads the
+‘reduce-extra’ library.  Note that it may be better to use the standard
+Emacs facilities `eval-after-load' or `with-eval-after-load'."
   :type 'hook
   :link '(custom-manual "(reduce-ide)Hooks")
   :group 'reduce)
 
-(defcustom reduce-mode-hook '(reduce-word-mode)
+(defcustom reduce-mode-hook '(abbrev-mode reduce-word-mode)
   "List of functions to be called when REDUCE mode is entered.
 It can be used to customize buffer-local features of REDUCE mode.  By
-default it turns on ‘reduce-word-mode’, defined in ‘reduce-extra’."
+default it turns on ‘abbrev-mode’ and ‘reduce-word-mode’ (defined in the
+‘reduce-extra’ library)."
   :type 'hook
   :link '(custom-manual "(reduce-ide)Hooks")
   :group 'reduce)
 
 ;; Interface:
 
-(define-obsolete-variable-alias 'reduce-imenu 'reduce-imenu-add "1.11")
+(make-obsolete-variable
+ 'reduce-completion-alist
+ "use `reduce-completion-list' instead." "REDUCE IDE 1.15")
+
+(defcustom reduce-completion-list
+  '("algebraic"
+    "algebraic procedure"
+    "begin"
+    "begin end"
+    "begin scalar\nend"
+    "clearrules"
+    "collect"
+    "comment"
+    "endmodule"
+    "factorize("
+    "first"
+    "for all"
+    "for each"
+    "freeof"
+    "gensym()"
+    "if then"
+    "then"
+    "then else"
+    "impart"
+    "infinity"
+    "integer"
+    "length"
+    "linear"
+    "load_package"
+    "member"
+    "module"
+    "operator"
+    "order"
+    "procedure"
+    "product"
+    "quotient("
+    "remainder("
+    "repart"
+    "repeat"
+    "repeat until"
+    "resultant("
+    "return"
+    "reverse"
+    "scalar"
+    "second"
+    "smember("
+    "such that"
+    "symbolic"
+    "symbolic operator"
+    "symbolic procedure"
+    "third"
+    "until"
+    "where"
+    "while"
+    "while do"
+    "with"
+    "write"
+    "<< >>")
+  "List of REDUCE completion strings."
+  :package-version '(reduce-ide . "1.15")
+  :type '(repeat string)
+  :link '(custom-manual "(reduce-ide)Completion")
+  :group 'reduce-interface)
 
 (defcustom reduce-imenu-add t
   "If non-nil REDUCE mode automatically calls ‘imenu-add-menubar-index’.
@@ -152,68 +223,21 @@ This relates to repeated use of ‘reduce-forward-statement’ or
   :link '(custom-manual "(reduce-ide)Statements")
   :group 'reduce-interface)
 
-(defcustom reduce-completion-alist
-  '(("algebraic ")
-    ("algebraic procedure ")
-    ("ap" . "algebraic procedure ")
-    ("begin" . reduce-insert-block)
-    ("clearrules ")
-    ("collect ")
-    ("comment ")
-    ("endmodule")
-    ("factorize(")
-    ("first ")
-    ("for all ")
-    ("for each ")
-    ("freeof ")
-    ("gensym()")
-    ("ift" . reduce-expand-if-then)
-    ("if...then" . reduce-expand-if-then)
-    ("ife" . reduce-expand-if-then-else)
-    ("if...then...else" . reduce-expand-if-then-else)
-    ("impart ")
-    ("infinity")
-    ("integer ")
-    ("length ")
-    ("linear ")
-    ("load_package ")
-    ("member ")
-    ("module ")
-    ("operator ")
-    ("order ")
-    ("procedure ")
-    ("product ")
-    ("quotient(")
-    ("remainder(")
-    ("repart ")
-    ("repeat ")
-    ("repeat until ")
-    ("resultant(")
-    ("return ")
-    ("reverse ")
-    ("scalar ")
-    ("second ")
-    ("smember(")
-    ("such that ")
-    ("st" . "such that ")
-    ("symbolic ")
-    ("symbolic operator ")
-    ("sop" . "symbolic operator ")
-    ("symbolic procedure ")
-    ("sp" . "symbolic procedure ")
-    ("third ")
-    ("until ")
-    ("where ")
-    ("while ")
-    ("while do ")
-    ("write ")
-    ("<<" . reduce-insert-group)
-    )
-  "Alist of REDUCE symbols to be completed by ‘reduce-complete-symbol’.
-Optional ‘cdr’ is a replacement string or nullary function (for structures)."
-  :type '(repeat (cons string (choice (const nil) string function)))
-  :link '(custom-manual "(reduce-ide)Completion")
-  :group 'reduce-interface)
+;; (defcustom reduce-tags-table nil
+;;   "If non-nil REDUCE mode automatically applies `visit-tags-table' locally.
+;; The value should be a directory or file name, or nil.
+;; A directory name means the file TAGS in that directory."
+;;   ;; Offer value of "reduce-root-dir-file-name/packages"?  If so,
+;;   ;; should perhaps move reduce-root-dir-file-name into this file!
+;;   :package-version '(reduce-ide . "1.15")
+;;   :type '(choice directory
+;;                  (file :must-match t)
+;;                  (const :tag "Do nothing" nil))
+;;   :group 'reduce-interface)
+
+;; USE THIS INSTEAD OF ABOVE:
+;; If you enable the ‘etags-regen-mode’ global minor mode, it will
+;; automatically find and visit the tags table file when needed.
 
 ;; Formatting:
 
@@ -290,7 +314,7 @@ Defaults to the value of ‘show-paren-mode’."
 (defcustom reduce-show-proc-delay 0.5
   "Idle time delay in seconds before showing current procedure name."
   ;; Reinstated since Emacs 30 obsoletes ‘idle-update-delay.’
-  :package-version '(reduce-ide . "1.12.1")
+  :package-version '(reduce-ide . "1.12")
   :type 'number
   :link '(custom-manual "(reduce-ide)Show Proc")
   :group 'reduce-display)
@@ -311,17 +335,13 @@ off in each buffer independently using the command
 
 ;; Run:
 
-(define-obsolete-variable-alias 'autoload-reduce-run 'reduce-run-autoload "1.11")
-
-(defcustom reduce-run-autoload 'menu
-  "Whether, and if so how, to autoload REDUCE Run mode.
-Loading it is necessary only if you plan to run REDUCE within
-REDUCE IDE.  If the value is t then load REDUCE Run mode after
-‘reduce-mode’ has loaded; if it is ‘menu’ (the default) then
-display a version of the REDUCE Mode Run menu that loads REDUCE
-Run mode when used; if it is nil then do nothing."
+(defcustom reduce-run-autoload t
+  "Whether to autoload REDUCE Run mode.
+Loading it is necessary only if you plan to run REDUCE within REDUCE
+IDE.  If the value is non-nil then load REDUCE Run mode after
+‘reduce-mode’ has loaded."
+  :package-version '(reduce-ide . "1.15")
   :type '(choice (const :tag "Load REDUCE Run mode" t)
-                 (const :tag "Display REDUCE Mode Run menu" menu)
                  (const :tag "Do nothing" nil))
   :link '(custom-manual "(reduce-ide)Major mode menu")
   :group 'reduce-run)
@@ -332,6 +352,7 @@ Run mode when used; if it is nil then do nothing."
   "Buffer-local: t if ‘reduce--imenu-add-menubar-index’ has been called.")
 
 
+
 ;;;; **********************
 ;;;; Keyboard and menu maps
 ;;;; **********************
@@ -360,7 +381,6 @@ Run mode when used; if it is nil then do nothing."
   "C-M-h" #'reduce-mark-procedure
   "C-x n d" #'reduce-narrow-to-procedure
   "C-c k" #'reduce-kill-procedure
-  ;; "C-M-\\" #'reduce-indent-region       ; via indent-region
   "C-M-q" #'reduce-indent-procedure
   "C-c ;" #'reduce-comment-region
   "C-c :" #'reduce-comment-procedure
@@ -368,69 +388,7 @@ Run mode when used; if it is nil then do nothing."
   "C-c i" #'reduce-insert-if-then
   "C-c b" #'reduce-insert-block
   "C-c <" #'reduce-insert-group
-  "C-M-l" #'reduce-reposition-window
-  "C-M-i" #'reduce-complete-symbol
-  "C-c TAB" #'reduce-complete-symbol    ; since C-M-i used by flyspell
-  "M-R" #'run-reduce)
-
-(defconst reduce--common-run-menu-items
-  '(["Run File…" reduce-run-file
-     :help "Run selected REDUCE source file in a new REDUCE process"]
-    "--"
-    ["Input File…" reduce-input-file
-     :help "Input selected REDUCE source file into selected REDUCE process"]
-    ["Load Package…" reduce-load-package
-     :help "Load selected REDUCE package into selected REDUCE process"]
-    ["Compile File…" reduce-compile-file
-     :help "Compile selected REDUCE source file to selected FASL file"]
-    "--")
-  "List of menu items common to REDUCE mode and REDUCE Run mode.")
-
-(defconst reduce-mode--run-menu-source
-  `("Run-REDUCE"
-    ["Run REDUCE" run-reduce
-     :help "Start a new REDUCE process if necessary"]
-    ["Run Buffer" reduce-run-buffer
-     :help "Run the current buffer in a new REDUCE process"]
-    ,@reduce--common-run-menu-items
-    ["Input Last Statement" reduce-eval-last-statement
-     :help "Input the statement before point to a REDUCE process"]
-    ["Input Line" reduce-eval-line
-     :help "Input the line containing point to a REDUCE process"]
-    ["Input Procedure" reduce-eval-proc
-     :help "Input the procedure containing point to a REDUCE process"]
-    ["Input Region" reduce-eval-region :active mark-active
-     :help "Input the selected region to a REDUCE process"]
-    "--"
-    ["Switch To REDUCE" switch-to-reduce
-     :help "Select and switch to a REDUCE process"]
-    ["Customize…" (customize-group 'reduce-run)
-     :help "Customize REDUCE Run mode"])
-  "REDUCE mode Run-REDUCE menu.")
-
-;; REDUCE-run menu autoload version
-;; Must be defined before reduce-mode-menu so as to be displayed after!
-(when (eq reduce-run-autoload 'menu)
-  ;; Lint complains about unbound symbol ‘menu-item’ below!
-  (defun reduce-mode--run-menu-item-autoload (menu-item)
-    "Load Run mode and then run MENU-ITEM."
-    (and (require 'reduce-run) (call-interactively menu-item)))
-  (easy-menu-define                     ; (symbol maps doc menu)
-    nil
-    reduce-mode-map
-    "REDUCE mode Run Menu autoload version -- \
-updated when REDUCE Run is loaded."
-    (cons (car reduce-mode--run-menu-source)
-          (mapcar
-           (lambda (v)              ; make menu item autoload run mode
-             (if (and (vectorp v) (symbolp (aref v 1))
-                      (not (functionp (aref v 1)))) ; not already defined
-                 (let ((vv (copy-sequence v)))
-                   (aset vv 1 `(reduce-mode--run-menu-item-autoload
-                                #',(aref vv 1)))
-                   vv)
-               v))
-           (cdr reduce-mode--run-menu-source)))))
+  "C-M-l" #'reduce-reposition-window)
 
 (easy-menu-define                       ; (symbol maps doc menu)
   nil
@@ -536,9 +494,10 @@ updated when REDUCE Run is loaded."
   (message "REDUCE IDE Version: %s" reduce-ide-version))
 
 
-;;;; ************
-;;;; Syntax table
-;;;; ************
+
+;;;; ************************
+;;;; Syntax and abbrev tables
+;;;; ************************
 
 (defvar reduce-mode-syntax-table
   (let ((table (make-syntax-table)))
@@ -561,7 +520,21 @@ updated when REDUCE Run is loaded."
     table)
   "Syntax table for REDUCE mode.")
 
+(define-abbrev-table 'reduce-mode-abbrev-table
+  '(;;(ABBREVNAME EXPANSION [HOOK] [PROPS...])
+    ("ap" "algebraic procedure" nil :system t)
+    ("beg" "begin scalar\nend" (lambda() (backward-char 4)) :system t)
+    ("grp" "<< >>" (lambda() (backward-char 3)) :system t)
+    ("ift" "if then" (lambda() (backward-char 5)) :system t)
+    ("ife" "if then else" (lambda() (backward-char 10)) :system t)
+    ("st" "such that" nil :system t)
+    ("sp" "symbolic procedure" nil :system t)
+    ("sop" "symbolic operator" nil :system t)
+    )
+  "Abbrev table for REDUCE mode.")
+
 
+
 ;;;; *****************
 ;;;; REDUCE major mode
 ;;;; *****************
@@ -620,14 +593,15 @@ also affects this mode.  Entry to this mode runs the hooks on
   :group 'reduce
   ;; Optionally set up font-lock-mode:
   (and reduce-font-lock-mode-on
-       (require 'reduce-font-lock "reduce-font-lock" t)
+       (require 'reduce-font-lock nil t)
        (reduce-font-lock-mode))
   ;; Optionally turn on REDUCE minor modes:
   (and reduce-show-delim-mode-on
-       (require 'reduce-delim "reduce-delim" t)
+       (require 'reduce-delim nil t)
        (reduce-show-delim-mode))
   (when reduce-show-proc-mode-on (reduce-show-proc-mode))
   (when reduce-auto-indent-mode-on (reduce-auto-indent-mode))
+  ;; (when reduce-tags-table (visit-tags-table reduce-tags-table t))
   ;; This seems to be obsolete in Emacs 26!
   ;; Experimental support for outline minor mode (cf. lisp-mode.el)
   ;; ‘outline-regexp’ must match ‘heading’ from beginning of line;
@@ -667,7 +641,9 @@ also affects this mode.  Entry to this mode runs the hooks on
    parse-sexp-lookup-properties t)
   ;; This is needed for the comment statement parser:
   (add-hook 'before-change-functions
-            'reduce--comment-seq-reset nil t))
+            'reduce--comment-seq-reset nil t)
+  (add-hook 'completion-at-point-functions
+            #'reduce-completion-at-point nil 'local))
 
 (defun reduce--syntax-propertize (start end)
   "Syntax-propertize buffer text between START and END.
@@ -682,10 +658,21 @@ Mark ! followed by \" as having punctuation syntax (syntax-code
          (put-text-property start (1+ start) 'syntax-table '(1 . nil)))
     (setq start (1+ start))))
 
+;;;###autoload
+(defun reduce-view-mode ()
+  "Major mode for viewing REDUCE input and output – part of REDUCE IDE.
+REDUCE major mode (‘reduce-mode’) plus View minor mode (‘view-mode’).
+
+\\{view-mode-map}\n\n\\{reduce-mode-map}"
+  (interactive)
+  (reduce-mode)
+  (view-mode))
+
 
-;;;; *******************************
-;;;; Parse REDUCE comment statements
-;;;; *******************************
+
+;;;; ************************
+;;;; Parse comment statements
+;;;; ************************
 
 ;; Created: October 2022
 
@@ -788,9 +775,10 @@ the end of that comment statement."
       (reduce--in-comment-statement-p pos)))
 
 
-;;;; *****************************************************************
-;;;; Searching for syntactic elements ignoring comments, strings, etc.
-;;;; *****************************************************************
+
+;;;; **************************************************************
+;;;; Search for syntactic elements ignoring comments, strings, etc.
+;;;; **************************************************************
 
 (defun reduce--re-search-forward (regexp &optional MOVE)
   "Syntactic search forwards for REGEXP.
@@ -859,30 +847,34 @@ Return t if match found, nil otherwise."
         t))))                         ; match for original regexp found
 
 
-;;;; **********************************************
-;;;; Skipping comments and white space of all types
-;;;; **********************************************
+
+;;;; ******************************************
+;;;; Skip comments and white space of all types
+;;;; ******************************************
 
 (defun reduce--skip-comments-forward ()
   "Move forwards across comments and white space of all types."
+  (forward-comment (buffer-size))   ; syntactic comments & white space
   (let (cmnt)
-    (forward-comment (buffer-size)) ; syntactic comments & white space
     (while (setq cmnt (reduce--in-comment-statement-p))
       (goto-char (cdr cmnt))
       (forward-comment (buffer-size))))) ; syntactic comments & white space
 
 (defun reduce--skip-comments-backward ()
   "Move backwards across comments and white space of all types."
+  ;; Skip any line-end comment (which ends AFTER the newline):
+  (search-backward "%" (line-beginning-position) t)
+  (forward-comment (-(buffer-size))) ; syntactic comments & white space
   (let (cmnt)
-    (forward-comment (-(buffer-size))) ; syntactic comments & white space
     (while (setq cmnt (reduce--in-comment-statement-p (1- (point))))
       (goto-char (car cmnt))
       (forward-comment (-(buffer-size)))))) ; syntactic comments & white space
 
 
-;;;; ********************
-;;;; Indentation commands
-;;;; ********************
+
+;;;; ***********
+;;;; Indentation
+;;;; ***********
 
 ;; This section updated 13 October 2022, but needs a lot more work!
 
@@ -1271,9 +1263,10 @@ the first procedure before any preceding blank lines."
     (reduce-indent-region (point) (mark))
     (deactivate-mark)))
 
-(defun reduce-indent-region (beg-region end-region)
+(defun reduce-indent-region (beg-region end-region &optional nostrip)
   "Interactively indent region; otherwise BEG-REGION to END-REGION.
-Interactively with prefix arg, indent the whole buffer."
+Interactively with prefix arg, indent the whole buffer.
+Strip trailing white space from lines unless NOSTRIP is non-nil."
   (interactive
    (if current-prefix-arg
        (list (point-min) (point-max))
@@ -1290,7 +1283,7 @@ Interactively with prefix arg, indent the whole buffer."
     (while (< (point) end-region-mark)
       (reduce-indent-line)
       ;; Strip trailing white space from lines:
-      (end-of-line) (delete-horizontal-space)
+      (unless nostrip (end-of-line) (delete-horizontal-space))
       (forward-line))
     (goto-char save-point)
     (set-marker end-region-mark nil)
@@ -1328,6 +1321,7 @@ Re-indent if the text just typed matches ‘reduce-auto-indent-regexp’."
              (reduce-indent-line))))))
 
 
+
 ;;;; ******************************
 ;;;; Operations based on procedures
 ;;;; ******************************
@@ -1453,6 +1447,7 @@ fails, report a user error."
       (narrow-to-region (point) end))))
 
 
+
 ;;;; ******************************
 ;;;; Operations based on statements
 ;;;; ******************************
@@ -1629,9 +1624,10 @@ argument minus (-) is equivalent to -1."
                          (point))))
 
 
-;;;; ************************
-;;;; Moving by block or group
-;;;; ************************
+
+;;;; **********************
+;;;; Move by block or group
+;;;; **********************
 
 ;; This section updated September 2022.
 
@@ -1813,9 +1809,10 @@ Return t if successful; otherwise return nil."
     found))
 
 
-;;;; ***********************************
-;;;; Balanced expression (sexp) commands
-;;;; ***********************************
+
+;;;; ****************************
+;;;; Balanced expressions (sexps)
+;;;; ****************************
 
 (defun reduce-forward-sexp ()
   "Move forwards across one balanced expression (sexp).
@@ -1901,9 +1898,10 @@ If unable to kill a balanced expression, throw a user error."
                          (reduce-forward-sexp))))
 
 
-;;;; ****************
-;;;; Comment commands
-;;;; ****************
+
+;;;; ********
+;;;; Comments
+;;;; ********
 
 (defun reduce-comment-region (beg end arg)
   "Comment/uncomment every line in region, from BEG to END.
@@ -2020,9 +2018,10 @@ justify as well."
           (fill-paragraph justify)))))))
 
 
-;;;; ***************************
-;;;; Structure template commands
-;;;; ***************************
+
+;;;; *******************
+;;;; Structure templates
+;;;; *******************
 
 (defun reduce-insert-if-then (&optional else)
   "Insert ‘if … then’; if ELSE then include ‘else’.
@@ -2045,63 +2044,82 @@ With argument include a correctly indented ‘else’ on a second line."
   "Insert and indent ‘begin … end’ block; if NOSPLIT then on same line.
 Position point inside.
 With argument put ‘begin’ and ‘end’ on the same line
-\(see ‘reduce-insert-block-or-group’)."
+\(see ‘reduce--insert-block-or-group’)."
   (interactive "*P")                    ; error if buffer read-only
-  (reduce-insert-block-or-group "begin" "end" t nosplit))
+  (reduce--insert-block-or-group t nosplit))
 
 (defun reduce-insert-group (&optional nosplit)
   "Insert and indent ‘<<  >>’ group; if NOSPLIT then on same line.
 Position point inside.
 With argument put ‘<<’ and ‘>>’ on the same line
-\(see ‘reduce-insert-block-or-group’)."
+\(see ‘reduce--insert-block-or-group’)."
   (interactive "*P")                    ; error if buffer read-only
-  (reduce-insert-block-or-group "<<" ">>" nil nosplit))
+  (reduce--insert-block-or-group nil nosplit))
 
-(defun reduce-insert-block-or-group (open close block nosplit)
-  "Insert and indent ‘OPEN … CLOSE’ structure and position point inside.
-If the mark is transient and active then enclose the region; otherwise
-if point is not at the end of the line then enclose the rest of the line.
-Leave the mark at the insertion point in the body of a BLOCK.
-If NOSPLIT is non-nil then put OPEN and CLOSE on the same line."
-  (let ((region-beginning (and transient-mark-mode mark-active
-                               (region-beginning)))
-        (region-end (and transient-mark-mode mark-active
-                         (copy-marker (region-end))))
-        finish-marker)
+(defun reduce--insert-block-or-group (block nosplit)
+  "Insert and indent the appropriate “OPEN … CLOSE” structure.
+Leave point immediately before “ CLOSE”.  If the mark is transient and
+active then enclose the region; otherwise leave the mark at the
+insertion point inside the structure.  If NOSPLIT is non-nil then put
+“OPEN” and “CLOSE” on the same line."
+  (let (region-beginning region-end start finish-marker)
+    (when (and transient-mark-mode mark-active)
+      (setq region-beginning (region-beginning) ; doesn't move, number OK
+            region-end (copy-marker (region-end)))) ; moves, must be marker
+
     (when region-beginning (goto-char region-beginning))
-    ;; Indent or space OPEN appropriately:
-    (if (looking-back "^[ \t]*" (pos-bol))
-        (reduce-indent-line)            ; first text on line
-      (delete-horizontal-space)
-      (insert ?\s))
-    (insert open)
-    (when block
-      (insert " scalar ")
-      (setq finish-marker (point-marker))
-      (insert ";"))
-    (unless (looking-at "[ \t]*$")
-      (if nosplit (insert " ") (newline-and-indent)))
+
+    ;; Space before OPEN:
+    (when (not (looking-back "^[ \t]*" (pos-bol)))
+      (just-one-space))
+    ;; Insert OPEN:
+    (unless nosplit (setq start (point)))
+    (if block
+        (progn
+          (insert "begin scalar ")
+          (setq finish-marker (point-marker))
+          (insert ?\;))
+      (insert "<<"))
+    ;; Space after OPEN:
+    (if nosplit (insert ?\s) (newline))
+
     (if region-end
-        (progn                          ; better to indent rigidly?
-          (reduce-indent-region (point) region-end)
-          (goto-char region-end)
-          (if (bolp) (backward-char))
-          (set-marker region-end nil))
-      (unless (looking-at "[ \t]*$")
-        ;; (reduce-forward-statement 1)
-        (end-of-line)
-        (setq region-end t)))
-    (unless region-end
-      ;; (reduce-indent-line)              ; moved up
-      (if nosplit (insert " ") (newline-and-indent)))
-    (if block (push-mark) (setq finish-marker (point-marker)))
-    (if nosplit (insert " ") (newline))
-    (insert close)
-    (if (looking-at "[ \t]*else")
-        (just-one-space)
-      (insert ";")
-      (unless (looking-at "[ \t]*$") (insert "  ")))
-    (reduce-indent-line)             ; necessary AFTER inserting close
+        ;; Wrap content, leave point after:
+        (progn (goto-char region-end)
+               (set-marker region-end nil)
+               (when nosplit
+                 ;; Avoid trailing blank line:
+                 (delete-horizontal-space)
+                 (when (bolp) (delete-char -1)))
+               (unless block (setq finish-marker (point-marker))))
+      (unless block (setq finish-marker (point-marker)))
+      ;; Blank line for content, leave point before:
+      (unless nosplit (newline)))
+
+    ;; Space before CLOSE:
+    (if nosplit
+        (insert ?\s)
+      ;; Newline only if necessary:
+      (delete-horizontal-space)
+      (unless (bolp) (newline)))
+    ;; Insert CLOSE:
+    (insert (if block "end" ">>"))
+    ;; Space after CLOSE:
+    (if nosplit
+        (when (looking-at "\\s *\\(?:\\w\\|\\s_\\)") ; identifier
+          (just-one-space))
+      ;; Put a trailing "else" onto the same line:
+      (if (looking-at "\\(\\(?:\\s *\n\\)+\\s *\\)else")
+          (progn
+            (replace-match "" nil nil nil 1)
+            (insert ?\s))
+        (unless (looking-at "\\s *$") (newline))))
+    ;; Indent split structure *without* stripping trailing white space
+    ;; from lines:
+    (unless nosplit
+      (set-marker-insertion-type finish-marker t)
+      (reduce-indent-region start (point) t))
+    ;; Set point
     (goto-char finish-marker)
     (set-marker finish-marker nil)))
 
@@ -2109,18 +2127,19 @@ If NOSPLIT is non-nil then put OPEN and CLOSE on the same line."
 ;; the expansion should be kept on one line.  The following are
 ;; provided solely to ignore any argument:
 
-(defun reduce-expand-if-then (&optional _arg)
-  "Insert ‘if … then’ and position point inside, ignoring ARG."
-  (reduce-insert-if-then))
+;; (defun reduce-expand-if-then (&optional _arg)
+;;   "Insert ‘if … then’ and position point inside, ignoring ARG."
+;;   (reduce-insert-if-then))
 
-(defun reduce-expand-if-then-else (&optional _arg)
-  "Insert ‘if … then … else’ and position point after ‘if’, ignoring ARG."
-  (reduce-insert-if-then 'else))
+;; (defun reduce-expand-if-then-else (&optional _arg)
+;;   "Insert ‘if … then … else’ and position point after ‘if’, ignoring ARG."
+;;   (reduce-insert-if-then 'else))
 
 
-;;;; *************************************
-;;;; Support for matching group delimiters
-;;;; *************************************
+
+;;;; **********************
+;;;; Match group delimiters
+;;;; **********************
 
 (defvar blink-matching-paren)           ; defined in ‘simple.el’
 (defvar blink-matching-paren-distance)  ; defined in ‘simple.el’
@@ -2173,9 +2192,10 @@ If NOSPLIT is non-nil then put OPEN and CLOSE on the same line."
       )))
 
 
-;;;; *****************************
-;;;; Support for reposition-window
-;;;; *****************************
+
+;;;; *****************
+;;;; Reposition window
+;;;; *****************
 
 ;; This section updated January 2023.
 
@@ -2220,60 +2240,28 @@ error."
     (reposition-window)))
 
 
-;;;; ******************************************************
-;;;; Support for REDUCE keyword/phrase/structure completion
-;;;; ******************************************************
 
-(defun reduce-complete-symbol (arg)
-  "Perform completion on REDUCE symbol preceding point or region.
-Do this only if mark is transient and active.
-Compare that symbol against the elements of ‘reduce-completion-alist’.
-If a perfect match (only) has a cdr then delete the match and insert
-the cdr if it is a string or call it if it is a (nullary) function,
-passing on any prefix ARG (in raw form)."
-  ;; Based on lisp-complete-symbol in lisp.el
-  (interactive "*P")                    ; error if buffer read-only
-  (let* ((end (progn
-                (cond ((and transient-mark-mode mark-active)
-                       (if (= (point) (region-beginning))
-                           ()
-                         (exchange-point-and-mark)
-                         (skip-syntax-backward " "))))
-                (point)))
-         (beg (save-excursion
-                (reduce-backward-sexp)
-                ;; (while (= (char-syntax (following-char)) ?\')
-                ;; (forward-char 1))
-                (skip-syntax-forward "\'")
-                (point)))
-         (pattern (buffer-substring-no-properties beg end))
-         (completion (try-completion pattern reduce-completion-alist)))
-    (cond ((eq completion t)            ; perfect match
-           (let ((fn (cdr (assoc pattern reduce-completion-alist))))
-             (when fn
-               (cond ((stringp fn) (delete-region beg end) (insert fn))
-                     ((fboundp fn) (delete-region beg end) (funcall fn arg))
-                     (t (error "Completion for \"%s\" not a string or function"
-                               pattern))))))
-          ((null completion)
-           (message "Can't find completion for \"%s\"" pattern)
-           (ding))
-          ((not (string= pattern completion))
-           (delete-region beg end)
-           (insert completion)
-           (if (fboundp (cdr (assoc completion reduce-completion-alist)))
-               (setq deactivate-mark nil))) ; for beg -> begin -> …
-          (t
-           (message "Making completion list…")
-           (let ((list (all-completions pattern reduce-completion-alist)))
-             (with-output-to-temp-buffer "*Completions*"
-               (display-completion-list list)))
-           (message "Making completion list…%s" "done")))))
+;;;; *******************
+;;;; Completion at point
+;;;; *******************
+
+(defun reduce-completion-at-point ()
+  "Complete the text immediately preceding point.
+This function is assigned to ‘completion-at-point-functions’ in
+‘reduce-mode’, and hence indirectly bound to ‘C-M-i’."
+;; Return a list of the following form:
+;;    (START END COLLECTION . PROPS)
+  (list (save-excursion
+          (skip-syntax-backward "w_.(")
+          (point))
+        (point)
+        reduce-completion-list))
 
 
-;;;; **********************************************************
-;;;; Support for displaying current procedure name in mode line
-;;;; **********************************************************
+
+;;;; *******************************************
+;;;; Display current procedure name in mode line
+;;;; *******************************************
 
 ;; This code is based loosely on ‘which-funcion-mode’ but does not use
 ;; any of its functionality.
@@ -2387,9 +2375,10 @@ But don't jump out of the current procedure!"
                 ("" reduce--show-proc-format " "))))
 
 
-;;;; *************
-;;;; Imenu support
-;;;; *************
+
+;;;; *****
+;;;; Imenu
+;;;; *****
 
 (defun reduce--imenu-add-menubar-index (&optional redraw)
   "Add Imenu to menubar; if REDRAW force update."
@@ -2503,9 +2492,10 @@ Run by the hook ‘buffer-list-update-hook’."
 (add-hook 'buffer-list-update-hook #'reduce--update-bounds-of-thing-at-point)
 
 
-;;;; *****************************************
-;;;; Support for tagging procedure definitions
-;;;; *****************************************
+
+;;;; *******
+;;;; Tagging
+;;;; *******
 
 (defcustom reduce-etags-directory invocation-directory
   "Directory containing the etags program, or nil if it is in path.
@@ -2516,22 +2506,22 @@ If non-nil the string must end with /."
   :group 'reduce-interface)
 
 (defcustom reduce-etags-regexps
-  '("/[^%\\n]*procedure[ \\t]+\\([^ \\t(;$\\n]+\\)/\\1/i"
-    "/[^%\\n]*put[ \\t]*('\
+  '("/[a-z \\t]*procedure[ \\t]+\\([^ \\t(;$\\n]+\\)/\\1/i"
+    "/[a-z \\t]*put[ \\t]*('\
 \\([^,\\n]+\\)[ \\t]*,[ \\t]*'\\(psop\\|simp\\)fn/\\1/i"
-    "/[^%\\n]*operator[ \\t]+\
+    "/[a-z \\t]*operator[ \\t]+\
 \\([^ \\t,;$\\n]+\\)/\\1/i"             ; first name
-    "/[^%\\n]*operator[ \\t]+[^,\\n]+,\
-[ \\t]*\\([^ \\t,;$\\n]+\\)/\\1/i"      ; second name
-    "/[^%\\n]*operator[ \\t]+[^,\\n]+,[^,\\n]+,\
-[ \\t]*\\([^ \\t,;$\\n]+\\)/\\1/i"      ; third name
-    "/[^%\\n]*operator[ \\t]+[^,\\n]+,[^,\\n]+,[^,\\n]+,\
-[ \\t]*\\([^ \\t,;$\\n]+\\)/\\1/i"      ; fourth name
-    "/[^%\\n]*operator[ \\t]+[^,\\n]+,[^,\\n]+,[^,\\n]+,[^,\\n]+,\
-[ \\t]*\\([^ \\t,;$\\n]+\\)/\\1/i")     ; fifth name
+    "/[a-z \\t]*operator[ \\t]+[^,\\n]+,[ \\t]*\
+\\([^ \\t,;$\\n]+\\)/\\1/i"             ; second name
+    "/[a-z \\t]*operator[ \\t]+[^,\\n]+,[^,\\n]+,[ \\t]*\
+\\([^ \\t,;$\\n]+\\)/\\1/i"             ; third name
+    "/[a-z \\t]*operator[ \\t]+[^,\\n]+,[^,\\n]+,[^,\\n]+,[ \\t]*\
+\\([^ \\t,;$\\n]+\\)/\\1/i"             ; fourth name
+    "/[a-z \\t]*operator[ \\t]+[^,\\n]+,[^,\\n]+,[^,\\n]+,[^,\\n]+,[ \\t]*\
+\\([^ \\t,;$\\n]+\\)/\\1/i")            ; fifth name
   "List of etags regular expressions to find definitions of “name”.
-Each item will have “--regex=” prepended and should match
-“procedure name”, “put(‘name, ‘psopfn, …)”, “put(‘name, ‘simpfn, …)”,
+Each item will have \"--regex=\" prepended and should match
+“procedure name”, “put(\\='name, \\='psopfn, …)”, “put(\\='name, \\='simpfn, …)”,
 “operator …, name, …”, etc.
 
 The syntax is
@@ -2544,8 +2534,8 @@ syntax is mostly the same as Emacs except that backslash escapes are the
 same as GNU grep.  But {} doesn't seem to be useful!
 
 Because REDUCE identifier syntax is unusual, NAMEREGEXP is always needed
-to match “name” reliably, typically by using a back reference like ‘\\1’
-to a parenthesized grouping ‘\\(…\\)’."
+to match “name” reliably, typically by using a back reference like “\\1”
+to a parenthesized grouping “\\(…\\)”."
   :type '(repeat string)
   :link '(custom-manual "(emacs)Etags Regexps")
   :group 'reduce-interface)
@@ -2649,6 +2639,6 @@ assumed to be bound locally in the caller."
 
 (run-hooks 'reduce-mode-load-hook)
 
-(when (eq reduce-run-autoload t) (require 'reduce-run))
+(when reduce-run-autoload (require 'reduce-run nil t))
 
 ;;; reduce-mode.el ends here

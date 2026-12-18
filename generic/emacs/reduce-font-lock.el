@@ -1,10 +1,10 @@
 ;;; reduce-font-lock.el --- Syntax highlighting for REDUCE IDE  -*- lexical-binding:t -*-
 
-;; Copyright (C) 2022-2025 Francis J. Wright
+;; Copyright (C) 2022-2026 Francis J. Wright
 
 ;; Author: Francis J. Wright <https://sites.google.com/site/fjwcentaur>
 ;; Created: 6 June 2022 as a separate file (was part of reduce-mode.el)
-;; Time-stamp: <2025-03-20 15:57:51 franc>
+;; Time-stamp: <2026-12-05 16:39:28 franc>
 ;; Homepage: https://reduce-algebra.sourceforge.io/reduce-ide/
 
 ;; This file is part of REDUCE IDE.
@@ -45,6 +45,9 @@
 ;; commented-out REDUCE code may be mis-highlighted.
 
 ;;; Code:
+
+;; The two constants ‘reduce-identifier-regexp’ and
+;; ‘reduce-whitespace-regexp’ are defined in reduce-mode.el.
 
 (eval-when-compile (require 'reduce-mode))
 
@@ -102,6 +105,7 @@ escaped character."
     found))
 
 
+
 ;;;;; *******************
 ;;;;; Basic fontification
 ;;;;; *******************
@@ -127,7 +131,7 @@ It must be a distinct symbol and will be highlighted in
 
 (defconst reduce-font-lock--keywords-1
   `((reduce-font-lock--match-comment-statement
-     1 font-lock-comment-face t)
+     1 'font-lock-comment-face t)
     ;; Basic keywords:
     (lambda (limit)
       (reduce-font-lock--kwd-search
@@ -139,6 +143,7 @@ Highlight comment statements, main syntactic keywords and group
 delimiters.")
 
 
+
 ;;;;; ***********************
 ;;;;; Algebraic fontification
 ;;;;; ***********************
@@ -154,13 +159,13 @@ delimiters.")
               reduce-whitespace-regexp "+"
               "\\(" reduce-identifier-regexp "\\)"
               reduce-whitespace-regexp "*" "\(?")
-     (1 font-lock-function-name-face)
+     (1 'font-lock-function-name-face)
      ;; Highlight arguments:
      (,(concat "\\=" reduce-whitespace-regexp "*"
                "\\(" reduce-identifier-regexp "\\)"
                reduce-whitespace-regexp "*" "[,\)]?")
       nil nil
-      (1 font-lock-variable-name-face)))
+      (1 'font-lock-variable-name-face)))
 
     ;; General type declarations:
     ((lambda (limit)
@@ -168,7 +173,7 @@ delimiters.")
         "\\_<\\(?:algebraic\\|scalar\\|integer\\|real\\|\
 symbolic\\|lisp\\|inline\\|s?macro\\)\\_>"
         limit))
-     . font-lock-type-face)
+     . 'font-lock-type-face)
 
     ;; Local variable type declarations, e.g.
     ;; scalar var1 , var2 , ... ;
@@ -180,17 +185,17 @@ symbolic\\|lisp\\|inline\\|s?macro\\)\\_>"
                reduce-whitespace-regexp "*" "\\s.")
       ;; Pre-form -- return position of terminator to limit search:
       (save-excursion (re-search-forward "[\;$]")) nil
-      (1 font-lock-variable-name-face)))
+      (1 'font-lock-variable-name-face)))
 
     ;; Labels -- go to label; ... label :
     (,(concat "\\_<go\\(?:\\s-*to\\)?"
               reduce-whitespace-regexp "+"
               "\\(" reduce-identifier-regexp "\\)")
-     1 font-lock-constant-face)
+     1 'font-lock-constant-face)
     (,(concat "\\(?:^\\|[\;$]\\)" reduce-whitespace-regexp "*"
               "\\(" reduce-identifier-regexp "\\)"
               reduce-whitespace-regexp "*" ":[^=]")
-     1 font-lock-constant-face)
+     1 'font-lock-constant-face)
 
     ;; Operator declarations of the form ‘type op1, op2, ...’
     ((lambda (limit)
@@ -201,14 +206,14 @@ symbolic\\|lisp\\|inline\\|s?macro\\)\\_>"
             "operator" "infix" "vector")
           'symbols)
         limit))
-     (1 font-lock-type-face)
+     (1 'font-lock-type-face)
      ;; Highlight function names:
      (,(concat "\\=" reduce-whitespace-regexp "*"
                "\\(" reduce-identifier-regexp "\\)"
                reduce-whitespace-regexp "*" "[,\;$]")
       ;; Pre-form -- return position of terminator to limit search:
       (save-excursion (re-search-forward "[\;$]")) nil
-      (1 font-lock-function-name-face)))
+      (1 'font-lock-function-name-face)))
 
     ;; Array and matrix type declarations: e.g.
     ;; array a 10, b(2,3,4);
@@ -217,7 +222,7 @@ symbolic\\|lisp\\|inline\\|s?macro\\)\\_>"
        (reduce-font-lock--kwd-search
         "\\_<\\(?:array\\|matrix\\)\\_>"
         limit))
-     (0 font-lock-type-face)
+     (0 'font-lock-type-face)
      ;; Highlight array/matrix names:
      (,(concat "\\=" reduce-whitespace-regexp "*"
                "\\(" reduce-identifier-regexp "\\)"
@@ -227,18 +232,18 @@ symbolic\\|lisp\\|inline\\|s?macro\\)\\_>"
                reduce-whitespace-regexp "*" "[,\;$]")
       ;; Pre-form -- return position of terminator to limit search:
       (save-excursion (re-search-forward "[\;$]"))
-      nil (1 font-lock-function-name-face)))
+      nil (1 'font-lock-function-name-face)))
 
     ;; Named constants (reserved variables).
     ;; Allow 5pi to match pi, etc.  Digits have word syntax.
     ;; Must also match within i*pi/2, etc.
     ;; But nil and t should not be used as variables.
-    ("\\(?:\\(?:[^[:alpha:]_]\\(e\\|i\\|infinity\\|pi\\|\
+    ("\\(?:\\(?:[^[:alpha:]_!]\\(e\\|i\\|infinity\\|pi\\|\
 Catalan\\|Euler_Gamma\\|Golden_Ratio\\|Khinchin\\)\\)\\|\
-\\(?:\\_<\\(nil\\|t\\)\\)\\)\\_>"
+\\(?:[^!]\\_<\\(nil\\|t\\)\\)\\)\\_>"
      ;; Lax match since only one group can match:
-     (1 font-lock-constant-face nil t)
-     (2 font-lock-constant-face nil t)))
+     (1 'font-lock-constant-face nil t)
+     (2 'font-lock-constant-face nil t)))
   "List of “algebraic” REDUCE fontification rules.
 Basic (‘reduce-font-lock--keywords-1’) plus procedure names and
 parameters; general types (e.g. “algebraic”), local variable
@@ -248,6 +253,7 @@ matrix declarations with or without bounds; named
 constants (e.g. “pi”).")
 
 
+
 ;;;;; **********************
 ;;;;; Symbolic fontification
 ;;;;; **********************
@@ -264,23 +270,24 @@ constants (e.g. “pi”).")
 
 (defconst reduce-font-lock--preprocessor-rules
   `((,(concat
-       "\\(#define\\_>\\)"
+       "^\\(#define\\_>\\)"
        reduce-whitespace-regexp "+"
        "\\(" reduce-identifier-regexp "\\)"
        reduce-whitespace-regexp "+"
        "\\(" reduce-identifier-regexp "\\)")
-     (1 font-lock-preprocessor-face)
-     (2 font-lock-variable-name-face)
-     (3 font-lock-variable-name-face))
+     (1 'font-lock-preprocessor-face)
+     (2 'font-lock-variable-name-face)
+     (3 'font-lock-variable-name-face))
 
-    (,(concat "\\(#\\(?:el\\)?if\\_>\\)"
+    (,(concat "^\\(#\\(?:el\\)?if\\_>\\)"
               reduce-whitespace-regexp "+" "\\(.*\\)")
-     (1 font-lock-preprocessor-face)
+     (1 'font-lock-preprocessor-face)
      (2 'default))
 
-    ("\\(#\\(?:else\\|endif\\)\\_>\\)"
-     (1 font-lock-preprocessor-face)))
-  "Rules to highlight preprocessor #-directives as in C, C++, etc.")
+    ("^\\(#\\(?:else\\|endif\\)\\_>\\)"
+     (1 'font-lock-preprocessor-face)))
+  "Rules to highlight preprocessor #-directives as in C, C++, etc.
+\(but only at the beginning of a line and unescaped).")
 
 (defconst reduce-font-lock--asserted-type-rule
   `("\\_<procedure\\_>"
@@ -289,7 +296,7 @@ constants (e.g. “pi”).")
              reduce-whitespace-regexp "*"
              "\\(" reduce-identifier-regexp "\\)")
     nil nil
-    (1 font-lock-type-face t))
+    (1 'font-lock-type-face t))
   "Rule to highlight types of procedure arguments and return values.")
 
 (defconst reduce-font-lock--assert-declare/struct-rules
@@ -298,10 +305,10 @@ constants (e.g. “pi”).")
        reduce-whitespace-regexp "+"
        "\\(" reduce-identifier-regexp "\\)"
        reduce-whitespace-regexp "*" ":")
-     (1 font-lock-keyword-face)
-     (2 font-lock-function-name-face)
+     (1 'font-lock-keyword-face)
+     (2 'font-lock-function-name-face)
      ;; anchored-highlighter to handle the rest of the statement:
-     (,reduce-identifier-regexp nil nil (0 font-lock-type-face)))
+     (,reduce-identifier-regexp nil nil (0 'font-lock-type-face)))
     (,(concat
        "\\(struct\\)"
        reduce-whitespace-regexp "+"
@@ -312,10 +319,10 @@ constants (e.g. “pi”).")
        reduce-whitespace-regexp "+"
        "by\\)" reduce-whitespace-regexp "+"
        "\\(" reduce-identifier-regexp "\\)\\)?")
-     (1 font-lock-keyword-face)
-     (2 font-lock-type-face)
-     (3 font-lock-keyword-face t t)           ; need not match
-     (4 font-lock-function-name-face nil t))) ; need not match
+     (1 'font-lock-keyword-face)
+     (2 'font-lock-type-face)
+     (3 'font-lock-keyword-face t t)           ; need not match
+     (4 'font-lock-function-name-face nil t))) ; need not match
   "Rules to highlight “declare” and “struct” statements, as used in “redlog”.")
 
 (defconst reduce-font-lock--keywords-3
@@ -326,26 +333,26 @@ constants (e.g. “pi”).")
     ;; of quoted lists:
     (,(concat "\\_<\\(fluid\\|global\\)\\_>"
               reduce-whitespace-regexp "*" "'\(")
-     (1 font-lock-type-face)
+     (1 'font-lock-type-face)
      (,(concat "\\=" reduce-whitespace-regexp "*"
                "\\(" reduce-identifier-regexp "\\)")
       ;; Pre-form -- return position of terminator to limit search:
-      (save-excursion (re-search-forward "[\;$]")) nil
-      (1 font-lock-variable-name-face)))
+      (save-excursion (re-search-forward "\)\\s-*[\;$]")) nil
+      (1 'font-lock-variable-name-face)))
 
     ;; Quoted identifiers:
     (,(concat "\\(?:^\\|[^!]\\)'\\(" reduce-identifier-regexp "\\)")
-     (1 font-lock-constant-face))
+     (1 'font-lock-constant-face))
 
     (;; Quoted lists (arbitrarily nested and multi-line):
      "\\(?:^\\|[^!]\\)'\\(\(\\)"
-     (1 font-lock-constant-face)
+     (1 'font-lock-constant-face)
      ("\\(?:.\\|\n\\)"     ; match anything including \n
       ;; This may be a hack but it seems to work!
       ;; Pre-form function sets search limit to end of list:
       (save-excursion (backward-char) (forward-sexp) (point))
       nil
-      (0 font-lock-constant-face)))
+      (0 'font-lock-constant-face)))
 
     ,@reduce-font-lock--keywords-2
     ,reduce-font-lock--asserted-type-rule
@@ -355,8 +362,8 @@ constants (e.g. “pi”).")
     (,(concat "\\(?:^\\|[^']\\)\\_<\\(module\\)"
               reduce-whitespace-regexp "+"
               "\\(" reduce-identifier-regexp "\\)")
-     (1 font-lock-keyword-face)
-     (2 font-lock-constant-face))
+     (1 'font-lock-keyword-face)
+     (2 'font-lock-constant-face))
 
     ;; Endmodule and other symbolic-mode keywords:
     (lambda (limit)
@@ -373,13 +380,13 @@ assert\\(?:_\\(?:un\\)?install\\(?:_all\\)?\\)?\
 function\\|newtok\\|\
 get\\|put\\|deflist\\|flag\\|remprop\\|remflag\
 \\)\\_>" limit))
-     . font-lock-builtin-face)
+     . 'font-lock-builtin-face)
 
     ;; Symbolic-mode types:
     ((lambda (limit)
        (reduce-font-lock--kwd-search
         "\\_<\\(?:switch\\|share\\|rlistat\\|asserted\\)\\_>" limit))
-     . font-lock-type-face)
+     . 'font-lock-type-face)
 
     ;; Lambda arguments:
     ;; lambda arg ;
@@ -390,7 +397,7 @@ get\\|put\\|deflist\\|flag\\|remprop\\|remflag\
                "\\(" reduce-identifier-regexp "\\)"
                reduce-whitespace-regexp "*" "[,\)]?")
       nil nil
-      (1 font-lock-variable-name-face))))
+      (1 'font-lock-variable-name-face))))
   "List of “symbolic” REDUCE fontification rules.
 Algebraic (‘reduce-font-lock--keywords-2’) plus preprocessor
 #-directives; quoted objects; asserted types; “declare” and
@@ -399,6 +406,7 @@ endmodule; symbolic-mode keywords, functions and types; lambda
 argument.")
 
 
+
 ;;;; *********************************************************
 ;;;; Support functions for comment statements.  Being normally
 ;;;; multi-line, they require the support of the function
@@ -414,7 +422,10 @@ the match; otherwise return nil."
   ;; until it fails.  On failure, there is no need to reset point in
   ;; any particular way.
   (when
-      (re-search-forward "\\(\\_<comment\\_>[^;$]*[;$]\\)" limit t)
+      (re-search-forward "\\(\\_<comment\\_>[^!][^;$]*[;$]\\)" limit t)
+    ;; Must match multiple lines, but avoid matching "comment!.",
+    ;; which is the beginning of different identifiers, e.g. in
+    ;; "rlisp/tok.red"!
     (let* ((start-of-comment (match-beginning 0)) (end-of-comment (point))
            (parse-state (syntax-ppss start-of-comment)))
       ;; NB: syntax-ppss call leaves point at start-of-comment.
@@ -469,6 +480,7 @@ This function is prepended to ‘font-lock-extend-region-functions’."
         (if new-end (setq font-lock-end new-end)))))
 
 
+
 ;;;; ***********************************************************
 ;;;; Provide a REDUCE font-lock menu, based originally on
 ;;;; font-lock-menu.el by Simon Marshall <simon@gnu.ai.mit.edu>.
@@ -546,9 +558,40 @@ which must be done in ‘reduce-mode’."
                level name))))
 
 
+
 ;;;;; *****************************
 ;;;;; REDUCE Run mode fontification
 ;;;;; *****************************
+
+(defface reduce-header
+  '((t :inherit bold :height 1.2 :underline
+       (:color foreground-color :style line :position t)
+       :overline t :background "gray95" :extend t))
+  "Face used by Font Lock mode to highlight REDUCE headers."
+  :group 'reduce-run
+  :group 'font-lock-faces
+  :package-version '(reduce-ide . "1.15"))
+
+(defface reduce-error
+  '((t :inherit error))
+  "Face used by Font Lock mode to highlight REDUCE errors."
+  :group 'reduce-run
+  :group 'font-lock-faces
+  :package-version '(reduce-ide . "1.15"))
+
+(defface reduce-warning
+  '((t :inherit warning))
+  "Face used by Font Lock mode to highlight REDUCE warnings."
+  :group 'reduce-run
+  :group 'font-lock-faces
+  :package-version '(reduce-ide . "1.15"))
+
+(defface reduce-trace
+  '((t :inherit success))
+  "Face used by Font Lock mode to highlight REDUCE tracing."
+  :group 'reduce-run
+  :group 'font-lock-faces
+  :package-version '(reduce-ide . "1.15"))
 
 (defconst reduce-font-lock--run-keywords
   '(
@@ -586,14 +629,23 @@ their names should not be taken too literally!")
     "<Fontification>" (cons "Syntax Highlighting" reduce--fontification-submenu)
     t))
 
+(nconc font-lock-extra-managed-props '(read-only front-sticky))
+
 (defconst reduce-font-lock--run-keywords-0
-  '(;; REDUCE and CSL warning and error messages:
-    ("\\(?:\\*\\*\\*\\|\\+\\+\\+\\).*" . font-lock-warning-face)
+  '(;; REDUCE header (including newline):
+    ("^REDUCE (.+ \\.\\.\\.\n" .
+     '(0 '(face reduce-header read-only t front-sticky (read-only))))
+    ;; REDUCE and CSL error messages:
+    ("\\(?:\\*\\{5\\}\\|\\+\\{3\\}\\).*" . 'reduce-error)
+    ;; REDUCE warning messages:
+    ("\\(?:\\*\\{3\\}\\).*" . 'reduce-warning)
     ;; Rtrace output:
-    ("^\\(?:Enter\\|Leave\\) ([0-9]+) [^ \n]+\\(?: =\\)?" . font-lock-warning-face)
-    ("^Rule.*:" . font-lock-warning-face)
+    ("^\\(?:Enter\\|Leave\\) ([0-9]+) [^ \n]+\\(?: =\\)?" . 'reduce-trace)
+    ("^Rule.*:" . 'reduce-trace)
     ;; CSL trace output:
-    ("^\\(?:Entering .*\\| *Arg[0-9]+:\\|Value = \\)" . font-lock-warning-face))
+    ("^\\(?:Calling .*\\| *Arg[0-9]+:\\)" . 'reduce-trace)
+    ;; PSL trace output:
+    (".* being entered$\\|^ +a[0-9]+:" . 'reduce-trace))
   "Syntax highlighting rules for REDUCE output.")
 
 (defconst reduce-font-lock--run-keywords-1
