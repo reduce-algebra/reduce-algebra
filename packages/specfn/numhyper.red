@@ -182,10 +182,12 @@ symbolic procedure n_hyper21(a,b,c,z);
       tmp := minarg z;
       pos := car tmp;
 
-      if tmp = 1 then  % z = exp(+/-i*pi/3)
-	 % needs work
-	 return n_hyper2({a,b},{c},z);
-      
+      if !:minusp !:difference ('(!:rd!:  . 0.8),cadr tmp) then <<
+	 % see DLMF 15.15.1
+%	 tmp := if !:minusp !:impart z then -1 else 1; 
+	 return n_buhring(a,b,c,!:recip z);
+      >>;
+      	 
       if pos = 0 then
 	 return n_hyper1({a,b},{c},z);
 
@@ -217,7 +219,6 @@ symbolic procedure n_hyper21(a,b,c,z);
       return  n_hyper2({a,b},{c},z);
    end;
 
-
 symbolic procedure n_hyperpoly(l1,l2,z,m);
    % z & all members of l1 & l2 are integers or tagged  domain elements
    % m>0 is the order of the polynomial.
@@ -236,6 +237,40 @@ symbolic procedure n_hyperpoly(l1,l2,z,m);
       return res;
    end;
 
+
+symbolic procedure n_buhring(a,b,c,z);
+   begin scalar z0, h, m, var, tol, prec, term, tmp,
+	 pow :=1, sum:=1, fac:=1,s:=0, pocha:=1,done :=nil;
+      % the result is independent of the choice of z0 provided
+      % |z-z0| > max( |z0|, |z0-1|).  The choice below means |z0|=1
+      % and seems to work OK. However,
+      % it may be possible to speed up convergence by a more dynamic
+      % choice of z0 to increase |1-z/z0| subject to the constraints above
+      % whilst not increasing |1/z0| too much.
+      tmp := numr simpexpt{0.5, 0.5}; % sqrt(1/2)
+      if !:minusp !:impart z then
+ 	 z0 := mkcr(0.5, tmp)
+      else
+	 z0:=mkcr(0.5, !:minus tmp);
+            
+      m := numr simpexpt {!:difference(1, !:quotient(z0, z)), !:minus a};
+      prec := precision(0);
+      tol := reval (10.0^(-prec));
+      var :=!:difference(1,!:quotient(z,z0)) ;
+      while not done do <<
+         pow := !:quotient(pow, var);
+         pocha := !:times(!:plus(a,s),pocha);
+         s := s+1;
+         fac := fac*s;
+         h := n_hyperpoly({-s,b},{c},!:recip z0,s);
+         term := !:quotient(!:times(pocha,!:times(h, pow)),fac);
+	 sum := !:plus (sum, term);
+	 if  !:minusp !:difference(!:abs !:quotient(term,sum), tol) then
+	    done := t;
+      >>;
+      print s;
+      return !:times(m,sum);
+   end;
 
 symbolic procedure n_hyper2(l1,l2,z);
    % len(l1) = len(l2) +1
@@ -419,20 +454,20 @@ algebraic procedure test1581(a,b,c,z);
    % should always return zero 
    hypergeometric({a,b},{c},z)-(1-z)^(c-a-b)*hypergeometric({c-a,c-b},{c},z);
 
-algebraic procedure absargs(z);
-   % decide which variable change to use in DLMF 15.8.1-5
-   begin scalar lst, pos, n, min;
-      n := 0; pos := 0; min := abs z;
-      lst := foreach arg in {z/(z-1), 1/z, 1/(1-z), 1-z, 1-1/z}
-	  collect abs arg;
-      foreach num in lst do <<
-	 n := n+1;
-	 if num < min then <<
-	    pos := n; min := num;
-	 >>;
-      >>;
-      return {pos,  lst};
-   end;
+%% algebraic procedure absargs(z);
+%%    % decide which variable change to use in DLMF 15.8.1-5
+%%    begin scalar lst, pos, n, min;
+%%       n := 0; pos := 0; min := abs z;
+%%       lst := foreach arg in {z/(z-1), 1/z, 1/(1-z), 1-z, 1-1/z}
+%% 	  collect abs arg;
+%%       foreach num in lst do <<
+%% 	 n := n+1;
+%% 	 if num < min then <<
+%% 	    pos := n; min := num;
+%% 	 >>;
+%%       >>;
+%%       return {pos,  lst};
+%%    end;
 
 
 ;end;
