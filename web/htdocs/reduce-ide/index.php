@@ -14,9 +14,7 @@ include '../../include/begin-body.php';
     in an Emacs window. Many of the facilities require that Emacs is
     running under a GUI such as
     <a href="https://www.microsoft.com/en-gb/windows">Microsoft Windows</a>, or
-    the <a href="https://www.x.org/wiki/">X Window System</a> under some flavour of
-    <a href="https://en.wikipedia.org/wiki/Unix">UNIX</a> or
-    <a href="https://en.wikipedia.org/wiki/Linux">Linux</a>.
+    the <a href="https://www.x.org/wiki/">X Window System</a>.
 </p>
 <p>
     The user guide is available online in <a href="reduce-ide.pdf">PDF</a> and
@@ -29,10 +27,8 @@ include '../../include/begin-body.php';
 
 <h2>Latest release</h2>
 <p>
-    <strong>REDUCE IDE version 1.14</strong> (April 2025) Note that this release requires GNU Emacs 29. See the
+    <strong>REDUCE IDE version 1.15</strong> (December 2026) Note that this release requires GNU Emacs 30. See the
     <a href="https://sourceforge.net/p/reduce-algebra/code/HEAD/tree/trunk/generic/emacs/README.md">README file</a>
-    and recent
-    <a href="https://github.com/fjwright/REDUCE-IDE/releases">release notes</a>
     for details.
 </p>
 
@@ -67,8 +63,7 @@ include '../../include/begin-body.php';
     necessary configuration and make REDUCE IDE ready to use (although
     you can customize REDUCE IDE if you wish). It should also install
     the documentation, so that if you start the Emacs info browser,
-    REDUCE IDE should appear at the top of the Emacs topics (probably
-    immediately above Emacs itself). You can browse info
+    REDUCE IDE should appear in the Emacs section. You can browse info
     documentation in Emacs via the menu item
     <em>Help / More Manuals / All Other Manuals (Info)</em>
     or via the key sequence <em>C-h i</em>.

@@ -1,10 +1,10 @@
 ;;; reduce-run.el --- Run the REDUCE computer-algebra system in a buffer  -*- lexical-binding:t -*-
 
-;; Copyright (C) 1998-2001, 2012, 2017-2019, 2022-2025 Francis J. Wright
+;; Copyright (C) 1998-2001, 2012, 2017-2019, 2022-2026 Francis J. Wright
 
 ;; Author: Francis J. Wright <https://sites.google.com/site/fjwcentaur>
 ;; Created: late 1998
-;; Time-stamp: <2025-03-25 17:11:10 franc>
+;; Time-stamp: <2026-12-06 17:42:45 franc>
 ;; Keywords: languages, processes
 ;; Homepage: https://reduce-algebra.sourceforge.io/reduce-ide/
 
@@ -47,7 +47,9 @@
 ;;; To do:
 
 ;; control echoing from input of statement, proc or region?
+
 
+
 ;;; Code:
 
 (require 'reduce-mode)
@@ -246,22 +248,35 @@ these commands to determine defaults."
   :link '(custom-manual "(reduce-ide)Run Customization")
   :group 'reduce-run)
 
-(defcustom reduce-run-mode-hook nil
+(defcustom reduce-run-load-hook nil
+  "List of functions to be called after REDUCE Run mode is loaded.
+It can be used to customize buffer-independent features of REDUCE Run
+mode such as keybindings, or load extensions."
+  :type 'hook
+  :link '(custom-manual "(reduce-ide)Hooks")
+  :group 'reduce-run)
+
+(defcustom reduce-run-mode-hook '(abbrev-mode)
   "Hook for customising REDUCE Run mode."
   :type 'hook
   :link '(custom-manual "(reduce-ide)Hooks")
   :group 'reduce-run)
 
-(defcustom reduce-run-load-hook nil
-  "Hook run when REDUCE Run mode is loaded.
-It is a good place to put keybindings."
-  :type 'hook
-  :link '(custom-manual "(reduce-ide)Hooks")
-  :group 'reduce-run)
-
 
+
 ;;;; Keyboard and menu maps
 ;;;; ======================
+
+(defconst reduce--common-run-menu-items
+  '(["Run File…" reduce-run-file
+     :help "Run selected REDUCE source file in a new REDUCE process"]
+    "--"
+    ["Input File…" reduce-input-file
+     :help "Input selected REDUCE source file into selected REDUCE process"]
+    ["Compile File…" reduce-compile-file
+     :help "Compile selected REDUCE source file to selected FASL file"]
+    "--")
+  "List of menu items common to REDUCE mode and REDUCE Run mode.")
 
 ;; The key sequences C-c followed by a control character or digit are
 ;; reserved for major modes, but do not bind C-c C-g (cancel) or C-c
@@ -270,64 +285,79 @@ It is a good place to put keybindings."
 
 (defvar-keymap reduce-run-mode-map
   :doc "Keymap for REDUCE Run mode."
-  "RET" #'reduce-run-send-input
+  "<return>" #'reduce-run-send-input    ; can be bound separately on
+  "RET" #'reduce-run-send-input         ; some systems
+  "S-<return>" #'comint-send-input
   "S-RET" #'comint-send-input
-  "M-TAB" #'reduce-complete-symbol
-  "C-c TAB" #'reduce-complete-symbol
+  "C-<return>" #'newline
+  "C-RET" #'newline
+  "C-c C-M-l" #'reduce-load-package
+  ;; Commands also available in REDUCE mode:
+  "M-R" #'run-reduce
+  "C-c C-M-f" #'reduce-run-file
+  "C-c C-f" #'reduce-input-file
+  "C-c C-M-c" #'reduce-compile-file
   :menu
   `("REDUCE"
+    ["Run REDUCE" run-reduce
+     :help "Start a new REDUCE process if necessary"]
     ["(Re)Run REDUCE" rerun-reduce
      :help "Stop REDUCE if running in this buffer, then (re)start it"]
-    ,@reduce--common-run-menu-items     ; defined in reduce-mode.el
+    ["Load Package…" reduce-load-package
+     :help "Load selected REDUCE package into selected REDUCE process"]
+    ,@reduce--common-run-menu-items
     ["Customize…" (customize-group 'reduce-run)
      :help "Customize REDUCE Run mode"]
     ["Show Version" reduce-ide-version
      :help "Show the REDUCE IDE version"]))
 
-(defun reduce-run--add-common-keys-to-map (map)
-  "Add common key bindings to keymap MAP.
-Bindings are common to REDUCE mode and REDUCE Run mode."
-  (define-keymap
-    :keymap map
-    "C-x C-e" #'reduce-eval-last-statement ; Emacs convention
-    "C-c C-M-e" #'reduce-eval-line
-    "C-c C-f" #'reduce-input-file
-    "C-c C-M-l" #'reduce-load-package
-    "C-c C-M-c" #'reduce-compile-file
-    "C-c C-M-f" #'reduce-run-file))     ; since C-M-i used by flyspell
-
-(reduce-run--add-common-keys-to-map reduce-run-mode-map)
-
-;; These commands augment REDUCE mode, so you can process REDUCE
-;; code in file editing buffers.
-(define-keymap
-  :keymap reduce-mode-map
-  "C-M-x"  #'reduce-eval-proc           ; Emacs convention
+;; These commands augment REDUCE mode, so you can process REDUCE code
+;; in file editing buffers:
+(define-keymap :keymap reduce-mode-map
+  "C-x C-e" #'reduce-eval-last-statement ; Emacs convention
+  "C-c C-M-e" #'reduce-eval-line
+  "C-M-x" #'reduce-eval-proc            ; Emacs convention
   "C-c C-r" #'reduce-eval-region
   "C-c C-M-b" #'reduce-run-buffer
   "C-c C-z" #'switch-to-reduce
-  "M-R" #'run-reduce)
-
-(reduce-run--add-common-keys-to-map reduce-mode-map)
+  ;; Commands also available in REDUCE Run mode:
+  "M-R" #'run-reduce
+  "C-c C-M-f" #'reduce-run-file
+  "C-c C-f" #'reduce-input-file
+  "C-c C-M-c" #'reduce-compile-file)
 
 (easy-menu-define                       ; (symbol maps doc menu)
   reduce-mode--run-menu
   nil
-  "REDUCE mode Run menu -- \
-updates autoload version when this file is loaded."
-  reduce-mode--run-menu-source)         ; defined in reduce-mode.el
+  "REDUCE mode Run menu"
+  `("Run-REDUCE"
+    ["Run REDUCE" run-reduce
+     :help "Start a new REDUCE process if necessary"]
+    ["Run Buffer" reduce-run-buffer
+     :help "Run the current buffer in a new REDUCE process"]
+    ,@reduce--common-run-menu-items
+    ["Input Last Statement" reduce-eval-last-statement
+     :help "Input the statement before point to a REDUCE process"]
+    ["Input Line" reduce-eval-line
+     :help "Input the line containing point to a REDUCE process"]
+    ["Input Procedure" reduce-eval-proc
+     :help "Input the procedure containing point to a REDUCE process"]
+    ["Input Region" reduce-eval-region :active mark-active
+     :help "Input the selected region to a REDUCE process"]
+    "--"
+    ["Switch To REDUCE" switch-to-reduce
+     :help "Select and switch to a REDUCE process"]
+    ["Customize…" (customize-group 'reduce-run)
+     :help "Customize REDUCE Run mode"]))
 
-;; Update or add the REDUCE mode Run menu:
-(let ((keymap (keymap-lookup reduce-mode-map "<menu-bar>"))
-      (definition (cons "Run-REDUCE" reduce-mode--run-menu)))
-  ;; Redefine the REDUCE mode Run menu autoload version if it exists:
-  (if (keymap-lookup keymap "<run-reduce>")
-      (keymap-set keymap "<run-reduce>" definition)
-    ;; Otherwise, put the REDUCE Mode Run menu on the menu bar AFTER
-    ;; the REDUCE menu:
-    (keymap-set-after keymap "<run-reduce>" definition 'REDUCE)))
+;; Put the REDUCE mode Run menu on the menu bar AFTER the REDUCE menu:
+(define-key-after (lookup-key reduce-mode-map [menu-bar])
+  [Run\ REDUCE]
+  (cons "Run REDUCE" reduce-mode--run-menu)
+  'REDUCE)
 
 
+
 ;;; Functions to run REDUCE in a buffer
 ;;; ===================================
 
@@ -383,16 +413,18 @@ also affects this mode.  Entry to this mode runs the hooks on
 ‘comint-mode-hook’ and ‘reduce-run-mode-hook’ (in that order)."
   :group 'reduce-run
   :syntax-table reduce-mode-syntax-table
+  :abbrev-table reduce-mode-abbrev-table
   ;; Optionally set up font-lock-mode:
   (and reduce-font-lock-mode-on
-       (require 'reduce-font-lock "reduce-font-lock" t)
+       (require 'reduce-font-lock nil t)
        (reduce-font-lock--run-mode))
   ;; Optionally set up reduce-show-delim-mode:
   (and reduce-show-delim-mode-on
-       (require 'reduce-delim "reduce-delim" t)
+       (require 'reduce-delim nil t)
        (reduce-show-delim-mode))
-  (setq comint-input-filter #'reduce-run--input-filter  ; buffer-local
-        comint-input-ignoredups t)                 ; buffer-local
+  (setq comint-input-ignoredups t)      ; buffer-local
+  (setq-local comint-input-filter #'reduce-run--input-filter
+              comint-get-old-input #'reduce-run--get-old-input)
   ;; ansi-color-process-output may cause an error on MS Windows when
   ;; CSL is terminated and is probably irrelevant anyway, so …
   (when (eq system-type 'windows-nt)
@@ -401,11 +433,23 @@ also affects this mode.  Entry to this mode runs the hooks on
   ;; Try to ensure graceful shutdown. In particular, PSL REDUCE on
   ;; Windows seems to object to being killed!
   (add-hook 'kill-buffer-hook #'reduce-run--kill-buffer-tidy-up)
-  (add-hook 'kill-emacs-hook #'reduce-run--kill-emacs-tidy-up))
+  (add-hook 'kill-emacs-hook #'reduce-run--kill-emacs-tidy-up)
+  (add-hook 'completion-at-point-functions
+            #'reduce-completion-at-point nil 'local))
 
 (defun reduce-run--input-filter (str)
   "True if STR does not match variable ‘reduce-input-filter’."
   (not (string-match reduce-input-filter str)))
+
+(defun reduce-run--get-old-input ()
+  "Return old REDUCE input.
+This function is called when return is typed while point is in old text.
+It returns the current input field to be submitted as process input if
+point is in previous REDUCE input; otherwise it throws a user error."
+  (let ((bof (field-beginning)))
+    (if (eq (get-char-property bof 'field) 'output)
+        (user-error "Point not in REDUCE input")
+      (field-string-no-properties bof))))
 
 (defvar reduce-run--history nil
   "Input history for the ‘run-reduce’ command.")
@@ -552,22 +596,34 @@ buffer and return “root”."
 
 (add-hook 'same-window-regexps "REDUCE") ; ??? Not sure about this! ???
 
+(defconst reduce-run-send-raw-input-regexp
+  (concat
+   "\\(?:[[:digit:]][:*]\\|[;$]\\)\\s-*" ; no input or already terminated
+   "\\|"
+   "\\?.*"                              ; user query
+   "\\|"
+   "[[:digit:]]\\(?:\]\\|[\] ]>\\) .*"  ; CL  break loop
+   )
+  "If this regexp matches looking back from EOL then send raw input.
+That is, do not add a terminator.")
+
 (defun reduce-run-send-input ()
   "Send input to REDUCE.
 Provided REDUCE is running, the cursor is at the end of the
 buffer, there is non-blank input (to support “on demo”) and there
-is no final terminator or ’?’ in the current line then add a
-final ’;’.  Then call ‘comint-send-input’.
+is no final terminator or ‘?’ in the current line then add a
+final ‘;’.  Then call ‘comint-send-input’.
 \\<reduce-run-mode-map>Note that ‘\\[comint-send-input]’ calls ‘comint-send-input’ directly."
   (interactive)
   (end-of-line)
   (if (and (get-buffer-process (current-buffer))
            (eobp)
-           (not (looking-back "\\([[:digit:]][:*]\\|[;$]\\)\\s-*\\|\\?.*" nil)))
+           (not (looking-back reduce-run-send-raw-input-regexp nil)))
       (insert ?\;))
   (comint-send-input))
 
 
+
 ;;; Functions to send code to REDUCE running in a buffer
 ;;; ====================================================
 
@@ -749,9 +805,8 @@ buffer."
            (cmd (cdr (assoc cmd reduce-run-commands))))
       (reduce-run--run-reduce-1 cmd proc-name buf-name))))
 
-(define-obsolete-function-alias 're-run-reduce 'rerun-reduce "REDUCE IDE 1.10.1")
-
 
+
 (defvar reduce-run--prev-dir/file nil
   "Record last directory and file used in inputting or compiling.
 This holds a cons cell of the form “(DIRECTORY . FILE)” describing
@@ -796,7 +851,7 @@ The user always chooses interactively whether to echo file input."
 After waiting for 10 seconds, throw an error.
 Otherwise, leave point after the prompt, i.e. at end of buffer.
 Assume the current buffer is a REDUCE process buffer!"
-  (let ((count 10))
+  (let ((count 100))
     (while (progn
              (when (<= (setq count (1- count)) 0)
                (error "Timeout waiting for REDUCE prompt"))
@@ -805,7 +860,9 @@ Assume the current buffer is a REDUCE process buffer!"
              ;; boundaries (cf. ‘comint-bol’)
              (forward-line 0)
              (not (looking-at reduce-run-prompt)))
-      (sit-for 1)))
+      (sit-for 0.1 t))
+    ;; (message "reduce-run--wait-for-prompt count of 0.1s waits: %d" count)
+    )
   (goto-char (point-max)))
 
 (defalias 'reduce-fasl-file 'reduce-compile-file)
@@ -825,6 +882,7 @@ The user chooses whether to echo file input."
     (reduce-run--send-string "faslend;")))
 
 
+
 ;;; Support for loading REDUCE packages
 ;;; ===================================
 
@@ -898,6 +956,7 @@ using the (buffer-local) value of ‘reduce--package-root-dir-file-name’."
   (reduce-run--send-string (format "load_package %s;" package)))
 
 
+
 ;;; Functions to run a REDUCE file or buffer in a new process buffer
 ;;; ================================================================
 ;;; (essentially as requested by Raffaele Vitolo)
@@ -907,9 +966,16 @@ using the (buffer-local) value of ‘reduce--package-root-dir-file-name’."
   "Run FILENAME as a REDUCE program in a new process buffer.
 Echo the file contents if ECHO is non-nil.  Start a new REDUCE
 process named from FILENAME and input FILENAME."
-  (interactive (list
-                (read-file-name "Run REDUCE file: ")
-                (y-or-n-p "Echo file input? ")))
+  (interactive
+   (list
+    (read-file-name
+     "Run REDUCE file: "                ;PROMPT
+     nil                                ;DIR
+     nil                                ;DEFAULT-FILENAME
+     nil                                ;MUSTMATCH
+     (and buffer-file-name
+          (file-name-nondirectory buffer-file-name))) ;INITIAL
+    (y-or-n-p "Echo file input? ")))
   (reduce-run--file-or-buffer
    (file-name-nondirectory filename)
    (format "in \"%s\"%c" filename (if echo ?\; ?$))))
@@ -935,6 +1001,7 @@ input INPUT."
     (comint-send-input)))
 
 
+
 ;;; Ancillary functions
 ;;; ===================
 
