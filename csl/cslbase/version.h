@@ -44,7 +44,7 @@
 
 #include <cstdio>
 
-#define VERSION_ID "$Id: version.h 7481 2026-12-20 09:39:04Z reduce $"
+#define VERSION_ID "$Id: version.h 7481 2026-12-21 09:42:46Z reduce $"
 
 namespace CSL_LISP
 {
