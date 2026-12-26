@@ -171,7 +171,7 @@ plot((x^2+y^2-9)*x*y = 0);
 \end{verbatim}
 
 
-\subsubsection{Piecewise-defined functions}
+\subsection{Piecewise-defined functions}
 A composed graph can be defined by a rule-based operator.  In that case each
 rule must contain a clause which restricts the rule application to numeric
 arguments, e.g.,
@@ -193,7 +193,8 @@ Of course, such a rule may call a procedure:
 \end{verbatim}
 The direct use of a procedure with a numeric \texttt{if} clause is impossible.
 
-\hypertarget{gnuplot:plot-options}{\subsubsection{Plot options}}
+\subsection{Additional plot options}
+\hypertarget{gnuplot:plot-options}{}
 
 The following options are specific to the {\REDUCE} \texttt{plot} command:
 \begin{itemize}
@@ -208,8 +209,6 @@ The following options are specific to the {\REDUCE} \texttt{plot} command:
      value of 0 switches any refinement off.  Note that a high value
      may increase the computing time significantly.
 \end{itemize}
-
-\subsubsection{Additional options}
 
 Additional {\Gnuplot} options are supported via the following
 syntax in the \texttt{plot} command.
@@ -392,15 +391,16 @@ is unable to detect the broken pipe, you have to reset the plot system by
 calling the command \texttt{plotreset;} explicitly. Afterwards new graphics
 output can be produced.
 
-Under Windows 3.1 and Windows NT, {\Gnuplot} has a text and a graph window.  If you
-don't want to see the text window, iconify it and activate the
-option \texttt{update wgnuplot.ini} from the graph window system menu -- then the
-present screen layout (including the graph window size) will be saved and the
-text windows will come up iconified in future.  You can also select some more
-features there and so tailor the graphic output.  Before you terminate {\REDUCE}
-you should terminate the graphic window by calling \texttt{plotreset;}.  If you
-terminate {\REDUCE} without deleting the {\Gnuplot} windows, use the command button
-from the {\Gnuplot} text window -- it offers an exit function.
+%% FJW: I think this paragraph is obsolete.
+%% Under Windows 3.1 and Windows NT, {\Gnuplot} has a text and a graph window.  If you
+%% don't want to see the text window, iconify it and activate the
+%% option \texttt{update wgnuplot.ini} from the graph window system menu -- then the
+%% present screen layout (including the graph window size) will be saved and the
+%% text windows will come up iconified in future.  You can also select some more
+%% features there and so tailor the graphic output.  Before you terminate {\REDUCE}
+%% you should terminate the graphic window by calling \texttt{plotreset;}.  If you
+%% terminate {\REDUCE} without deleting the {\Gnuplot} windows, use the command button
+%% from the {\Gnuplot} text window -- it offers an exit function.
 
 
 \subsection{Saving {\Gnuplot} command sequences}
@@ -418,7 +418,7 @@ actual {\REDUCE} output.  Normally the data files are erased after calling
 {\Gnuplot}, however with \sw{plotkeep} on the files are not erased.
 
 
-\subsection{Direct Call of {\Gnuplot}}
+\subsection{Direct call of {\Gnuplot}}
 \ttindextype{gnuplot}{command}
 \hypertarget{command:GNUPLOT}{}
 
@@ -457,6 +457,56 @@ stringquotes \emph{inside} the argument string, e.g.,
 \end{verbatim}
 
 
+\subsection{Multiple plot windows}
+
+Some {\Gnuplot} terminal types, such as \texttt{windows}, \texttt{wxt}
+and \texttt{x11}, have the ability to use multiple plot windows
+instead of updating a single window, which is useful for comparing
+plots.  Please check the information for the terminal type you are
+using in ``Part IV: Terminal types'' of the {\Gnuplot} manual, which
+is normally installed together with the {\Gnuplot} program, or see the
+documentation on the
+\href{https://gnuplot.sourceforge.net/}{{\Gnuplot} homepage}.
+
+To use multiple plot windows, you need to know what {\Gnuplot}
+terminal type you are using.  One way to find out is to open a command
+prompt window and run the command {\Gnuplot}, which will display
+information about {\Gnuplot} including the default terminal type.  You
+can then terminate {\Gnuplot} by entering \texttt{exit}, \texttt{quit}
+or \texttt{Ctrl-D}.
+
+The following text assumes that the {\Gnuplot} terminal type is
+\texttt{wxt}, but please use whatever is appropriate for you.
+Different {\Gnuplot} windows are distinguished by a non-negative
+integer denoted by \texttt{<n>}, which defaults to 0.  To send
+{\Gnuplot} output to a specific window, you can either run the command
+\begin{verbatim}
+     gnuplot(set, terminal, wxt, <n>);
+\end{verbatim}
+before the plot command, or you can include the window number in the
+plot command as a string of the form
+\begin{verbatim}
+     plot(terminal = "wxt <n>", ...)
+\end{verbatim}
+The former is more flexible because \texttt{<n>} can be a variable,
+but the latter may be more convenient for simple interactive use.  For
+example, the following REDUCE input generates three separate plot
+windows:
+\begin{verbatim}
+     plot(terminal = "wxt 1", sin(x));
+     plot(terminal = "wxt 2", sin(2x));
+     plot(terminal = "wxt 3", sin(3x));
+\end{verbatim}
+However, to generate the same three separate plot windows
+programmatically, the following loop would be appropriate:
+\begin{verbatim}
+     for n := 1 : 3 do <<
+        gnuplot(set, terminal, wxt, n);
+        plot(sin(n*x));
+     >>;
+\end{verbatim}
+
+
 \subsection{Examples}
 
 The following are taken from a collection of sample plots
@@ -465,67 +515,41 @@ functions. The pictures are made using the \texttt{qt} {\Gnuplot}
 device and using the menu of the graphics window to export to PDF or
 PNG.
 
-A simple plot for $\sin(1/x)$:
-
 \newpage
 
+A simple plot for $\sin(1/x)$:
 \begin{verbatim}
 plot(sin(1/x), x=(-1 .. 1), y=(-3 .. 3));
 \end{verbatim}
-
-\unitlength=1cm
-\begin{picture}(12,8)(0,0)
-%\put(0,0){\Includegraphics[bb=128 93 430 315]{gnuplotex1}}
-\put(0,0){\Includegraphics[scale=0.5]{gnuplotex1}}
-\end{picture}
+\Includegraphics[scale=0.44]{gnuplotex1}
 
 Some implicitly-defined curves:
 \begin{verbatim}
 plot(x^3 + y^3 - 3*x*y = {0,1,2,3},
      y=(-5 .. 5), x=(-2.5 .. 2));
 \end{verbatim}
-
-\unitlength=1cm
-\begin{picture}(10,8)(0,0)
-%\put(-1,-1){\Includegraphics[bb=0 0 360 270]{bild1}}
-\put(0,0){\Includegraphics[scale=0.5]{bild1}}
-\end{picture}
+\Includegraphics[scale=0.44]{bild1}
 
 (Note that the $y$-axis is plotted horizontally since it is specified
 first among the options.)
 
 \newpage
 
-A test for hidden surfaces:
+Tests for hidden surfaces.
+(Note the left-handed coordinate system since $y$ is specified before
+$x$ among the options; for a right-handed coordinate system specify
+$x$ before $y$.)
 \begin{verbatim}
 plot(cos sqrt(x^2 + y^2), y=(-3 .. 3), x=(-3 .. 3),
      hidden3d);
 \end{verbatim}
-
-\begin{picture}(12,8)(0,0)
-%\put(0,0){\Includegraphics[bb=50 0 350 220]{gnuplotex2}}
-\put(0,0){\Includegraphics[scale=0.5]{gnuplotex2}}
-\end{picture}
-
-(Note the left-handed coordinate system since $y$ is specified before
-$x$ among the options; for a right-handed coordinate system specify
-$x$ before $y$.)
-
-\newpage
+\Includegraphics[scale=0.44]{gnuplotex2}
 
 \begin{verbatim}
 plot(sinh(x*y)/sinh(2*x*y),
      y=(-10 .. 10), x=(-10 .. 10), hidden3d);
 \end{verbatim}
-
-\begin{picture}(12,8)(0,0)
-%\put(0,0){\Includegraphics[bb=128 93 430 315]{gnuplotex3}}
-\put(0,0){\Includegraphics[scale=0.5]{gnuplotex3}}
-\end{picture}
-
-(Note the left-handed coordinate system since $y$ is specified before
-$x$ among the options; for a right-handed coordinate system specify
-$x$ before $y$.)
+\Includegraphics[scale=0.44]{gnuplotex3}
 
 \newpage
 
@@ -537,12 +561,7 @@ w:= {for j:=1 step 0.1 until 20 collect
        {(0.1+1/j)*sin j, (0.1+1/j)*cos j, j} }$
 plot w;
 \end{verbatim}
-\begin{picture}(12,8)(0,0)
-%\put(0,0){\Includegraphics[bb=127 93 429 314]{gnuplotex4}}
-\put(0,0){\Includegraphics[scale=0.5]{gnuplotex4}}
-\end{picture}
-
-\newpage
+\Includegraphics[scale=0.42]{gnuplotex4}
 
 The following example is taken from: Cox, Little, O'Shea,
 \emph{Ideals, Varieties and Algorithms}:
@@ -550,18 +569,14 @@ The following example is taken from: Cox, Little, O'Shea,
 plot(point(3u+3u*v^2-u^3, 3v+3u^2*v-v^3, 3u^2-3v^2),
      hidden3d, title="Enneper Surface");
 \end{verbatim}
-
-\begin{picture}(10,7)(0,1)
-%\put(1,1){\Includegraphics[bb=69 69 319 246]{bild2}}
-\put(0,0){\Includegraphics[scale=0.5]{bild2}}
-\end{picture}
+\Includegraphics[scale=0.42]{bild2}
 
 \newpage
 
 The following examples use the \texttt{specfn} package to draw a collection of
 Chebyshev T polynomials and Bessel Y functions.
 The special function package has to be loaded explicitely
-to make the operator ChebyshevT and BesselY available.
+to make the operator ChebyshevT available.
 
 \begin{verbatim}
 load_package specfn;
@@ -569,19 +584,10 @@ plot(chebyshevt(1,x), chebyshevt(2,x), chebyshevt(3,x),
      chebyshevt(4,x), chebyshevt(5,x),
      x=(-1 .. 1), title="Chebyshev t Polynomials");
 \end{verbatim}
-
-\begin{picture}(12,7.5)(0,0)
-%\put(0,0){\Includegraphics[bb=128 93 430 315]{gnuplotex5}}
-\put(0,0){\Includegraphics[scale=0.45]{gnuplotex5}}
-\end{picture}
-\enlargethispage{1cm}
+\Includegraphics[scale=0.41]{gnuplotex5}
 \begin{verbatim}
 plot(bessely(0,x), bessely(1,x), bessely(2,x),
      x=(0.1 .. 10), y=(-1 .. 1),
      title="Bessel functions of 2nd kind");
 \end{verbatim}
-
-\begin{picture}(12,7.5)(0,0)
-%\put(0,0){\Includegraphics[bb=128 93 430 315]{gnuplotex6}}
-\put(0,0){\Includegraphics[scale=0.45]{gnuplotex6}}
-\end{picture}
+\Includegraphics[scale=0.41]{gnuplotex6}
