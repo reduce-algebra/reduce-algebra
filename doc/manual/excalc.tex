@@ -411,7 +411,7 @@ are differentiated out.
 \subsection{Hodge-* Duality Operator}
 
 \index{Hodge-* duality operator} \ttindextype[EXCALC]{"\#}{ (Hodge-*) operator}
-\hypertarget{reserved:hodegestareop}{}
+\hypertarget{reserved:hodgestarop}{}
 The Hodge-*\label{hodge} duality operator maps an exterior form of degree
 \texttt{k} to an exterior form of degree \texttt{n-k}, where \texttt{n} is the
 dimension of the space.  The double application of the operator must
@@ -731,7 +731,7 @@ orthonormal frame and a coordinate frame.
 
 \begin{verbatim}
 
- %Polar coframe 
+ %Polar coframe
  coframe e r=d r, e(ph)=r*d ph
    with metric g=e(r)*e(r)+e(ph)*e(ph);
 
@@ -1584,7 +1584,7 @@ pform {einst(a,b),hlang(a,b)}=0;
 
 hlang(-i,-j) := 2*(riemc3(-i,-j) - riemri(-i,-j) -
                    2*ricci(-i,-k)*ricci(-j,K) +
-                   riccisc*ricci(-i,-j) - 
+                   riccisc*ricci(-i,-j) -
                    (1/2)*laglanc*g(-i,-j));
 
 % The complete Einstein tensor:
@@ -1612,7 +1612,7 @@ remfdomain r,s;
 % For a more elaborate example see:
 % E.Schruefer, F.W. Hehl, J.D. McCrea,
 % "Application of the REDUCE package EXCALC to the Poincare
-%  gauge field theory of gravity", 
+%  gauge field theory of gravity",
 % GRG Journal, vol. 19, (1988)  197--218
 
 pform {ff, gg}=0;
