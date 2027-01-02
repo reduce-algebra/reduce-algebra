@@ -1,15 +1,6 @@
 ;; Lisp code to build a REDUCE image for bootstrapping on Common Lisp
 
-;; FJW -- Time-stamp: <2026-01-03 16:42:37 franc>
-
-(load (concatenate 'string "fasl."
-                   #+SBCL "sbcl"
-                   #+CLISP "clisp"
-                   #+ABCL "abcl"
-                   #+CCL "ccl"
-                   #+ECLP "eclp"
-                   #+ECLN "ecln"
-                   "/sl-on-cl")) ; could probably make this more elegant!
+;; FJW -- Time-stamp: <2026-12-28 17:04:51 franc>
 
 ;; (unless (sl:getenv "reduce")
 ;;   ;; No easy way to support setenv in ABCL, so $reduce must be set explicitly!
@@ -140,7 +131,7 @@
 (load!-package!-sources 'clrend nil)
 (load!-package!-sources 'poly 'poly)
 (load!-package!-sources 'alg 'alg)
-(load!-package!-sources 'rtools 'rtools)  % https://sourceforge.net/p/reduce-algebra/code/5845/
+(load!-package!-sources 'rtools 'rtools)
 (load!-package!-sources 'arith 'arith)
 (load!-package!-sources 'entry 'support)
 (load!-package!-sources 'remake nil)

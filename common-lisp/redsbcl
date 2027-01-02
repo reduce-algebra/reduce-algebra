@@ -2,7 +2,7 @@
 
 # Start SBCL REDUCE on Cygwin, Linux or macOS.
 # Author: Francis J. Wright <https://sourceforge.net/u/fjwright>
-# Time-stamp: <2026-04-06 16:08:40 franc>
+# Time-stamp: <2026-12-29 12:41:50 franc>
 
 for arg do
     case $arg in
@@ -14,9 +14,11 @@ for arg do
             echo '  --version                   Print SBCL version information and exit.'
             echo '  --control-stack-size <MiB>  Size of reserved control stack; default 2.'
             echo '  --dynamic-space-size <MiB>  Size of reserved dynamic space.'
-            echo '  --no-rcfile                 Inhibit REDUCE startup file.'
+            echo '  -d, --debug                 Run the debugging build.'
+            echo '  -n, --no-rcfile             Inhibit REDUCE startup file.'
             exit;;
-        --no-rcfile) norcfile='--no-rcfile';;
+         -d|--debug) debug='.debug';;
+        -n|--no-rcfile) norcfile='--no-rcfile';;
         *) args="$args $arg";;
     esac
 done
@@ -24,7 +26,7 @@ args="$args $norcfile"
 
 cl=$(realpath $(dirname $0)) # common-lisp directory
 if [ "$OSTYPE" == 'cygwin' ]; then cl=$(cygpath -m $cl); fi
-exec sbcl --noinform --core $cl/fasl.sbcl/reduce.img $args
+exec sbcl --noinform --core $cl/fasl.sbcl$debug/reduce.img $args
 
 # SBCL runtime options should all work but not SBCL toplevel options,
 # which are replaced by REDUCE options.  These are currently only

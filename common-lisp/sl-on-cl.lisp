@@ -3,7 +3,7 @@
 ;; Copyright (C) 2018-2026 Francis J. Wright
 
 ;; Author: Francis J. Wright <https://sourceforge.net/u/fjwright>
-;; Time-stamp: <2026-07-22 11:30:04 franc>
+;; Time-stamp: <2027-01-01 15:39:36 franc>
 ;; Created: 4 November 2018
 
 ;; Currently supported implementations of Common Lisp:
@@ -205,8 +205,6 @@ is printed whenever a function is redefined by PUTD.")
 
 (deftype function (&rest etc) `(or symbol cons (cl:function ,@etc)))
 
-(deftype filehandle () '(or cons null))
-
 (deftype number () '(or integer double-float))
 
 ;; First, some utility functions used only internally:
@@ -264,6 +262,7 @@ documentation string for OLDNAME."
   (values (cl:intern (string (%char-invert-case c)) :sl)))
 
 
+
 ;;; Elementary Predicates
 ;;; =====================
 
@@ -414,6 +413,7 @@ EXPR PROCEDURE ZEROP(U);
   (and (numberp u) (cl:zerop u)))
 
 
+
 ;;; Functions on Dotted-Pairs
 ;;; =========================
 
@@ -523,6 +523,7 @@ an out of range error occurs.
 ;; (flag '(sl::lastpair sl::lastcar sl::nth sl::pnth) 'sl::lose) ; later
 
 
+
 ;;; Identifiers
 ;;; ===========
 
@@ -727,6 +728,7 @@ having properties, flags, functions and the like. U is returned."
   (unintern u :sl) u)
 
 
+
 ;;; Property List Functions
 ;;; =======================
 
@@ -866,6 +868,7 @@ Returns the removed property or NIL if there was no such indicator."
 (flag '(eqcar) 'sl::lose)
 
 
+
 ;;; Function Definition
 ;;; ===================
 
@@ -1084,6 +1087,7 @@ It is used in \"rsupport.red\" to compile inlines, etc."
   (let ((*comp t)) (putd name type body)))
 
 
+
 ;;; Variables and Bindings
 ;;; ======================
 
@@ -1247,6 +1251,7 @@ in interpreted functions are automatically considered fluid."
 (global '(emsg*))
 
 
+
 ;;; Program Feature Functions
 ;;; =========================
 
@@ -1312,6 +1317,7 @@ in interpreted functions are automatically considered fluid."
 ;; ***** Illegal use of RETURN
 
 
+
 ;;; Error Handling
 ;;; ==============
 
@@ -1422,6 +1428,7 @@ dependent format."
       nil)))
 
 
+
 ;;; Vectors
 ;;; =======
 
@@ -1530,6 +1537,7 @@ Returns the upper limit of U if U is a vector, or NIL if it is not."
   (setf (aref v index) value))
 
 
+
 ;;; Boolean Functions and Conditionals
 ;;; ==================================
 
@@ -1580,6 +1588,7 @@ Returns the upper limit of U if U is a vector, or NIL if it is not."
 ;; END;
 
 
+
 ;;; Arithmetic Functions
 ;;; ====================
 
@@ -1885,6 +1894,7 @@ Returns the product of U and V.")
 (%defalias sl::izerop cl:zerop)         ; used in plot/plotexp3
 
 
+
 ;;; Floating Point Math Functions
 ;;; =============================
 
@@ -1937,6 +1947,7 @@ Returns the product of U and V.")
         'sl::lose))
 
 
+
 ;;; Map Composite Functions
 ;;; =======================
 
@@ -1996,6 +2007,7 @@ EXPR PROCEDURE MAPLIST(X, FN);
   (cl:maplist fn x))
 
 
+
 ;;; Composite Functions
 ;;; ===================
 
@@ -2292,6 +2304,7 @@ The elements of ALIST must be lists!"
   (cl:rassoc key alist :test #'equal))
 
 
+
 ;;; The Interpreter
 ;;; ===============
 
@@ -2457,17 +2470,77 @@ do not consider FUNARGs in this report."
 ;;    CAR U;
 
 
+
 ;;; Input and Output
 ;;; ================
 
-;; An output filehandle is a (possibly dotted) list of the form
-;; ('file output-stream) or ('pipe output-stream . process).
-;; On CLISP, process is nil.
+(defstruct input-filehandle
+  "Representation of the Standard Lisp input stream."
+  input-stream                          ; Common Lisp input stream
+  echo-stream)                          ; Common Lisp echo stream
 
-;; An input filehandle is a pair of the form
-;; (input-stream . echo-stream).
+(defstruct output-filehandle
+  "Representation of the Standard Lisp output stream."
+  type                   ; 'file or 'pipe
+  output-stream          ; Common Lisp output stream
+  process                ; used only for pipes; not used on CLISP
+  (posn 0))              ; Next character position on the current line
 
-;; Filehandles should probably be structures rather than lists!
+;; A null filehandle represents standard IO.
+
+(deftype input-filehandle-or-null () '(or input-filehandle null))
+(deftype output-filehandle-or-null () '(or output-filehandle null))
+(deftype filehandle () '(or input-filehandle-or-null
+                         output-filehandle-or-null))
+
+(declaim (inline %default-read-stream)
+         (ftype (cl:function () input-filehandle-or-null)
+                %default-read-stream))
+
+(defun %default-read-stream ()
+  "The default read stream using the current value of *standard-input*."
+  (make-input-filehandle
+   :input-stream *standard-input*
+   :echo-stream *standard-input*))
+
+(defparameter %default-read-stream% (%default-read-stream)
+  "The default read stream using the initial value of *standard-input*.
+This must be re-set when Standard Lisp is started to work in a saved
+CLISP memory image.")
+
+(defvar %read-stream% %default-read-stream%
+  "The current input filehandle: an input-filehandle structure.
+This must be re-set when Standard Lisp is started to work in a saved
+CLISP memory image.")
+
+(declaim (ftype (cl:function () stream) %read-stream))
+
+(defun %read-stream ()
+  "Return the appropriate input stream depending on the value of *echo."
+  (or (and *echo (input-filehandle-echo-stream %read-stream%))
+      (input-filehandle-input-stream %read-stream%)))
+
+(declaim (inline %default-write-stream)
+         (ftype (cl:function () output-filehandle-or-null)
+                %default-write-stream))
+
+(defun %default-write-stream ()
+  "The default write stream using the current value of *standard-output*."
+  (make-output-filehandle
+   :type 'sl::file
+   :output-stream *standard-output*))
+
+(defparameter %default-write-stream% (%default-write-stream)
+  "The default write stream using the initial value of *standard-output*.
+This must be re-set when Standard Lisp is started to work in a saved
+CLISP memory image.")
+
+(defvar %write-stream% %default-write-stream%
+  "The current output filehandle: an output-filehandle structure.
+This must be re-set when Standard Lisp is started to work in a saved
+CLISP memory image.")
+
+
 
 (declaim (ftype (cl:function (filehandle) filehandle) sl::close))
 
@@ -2480,25 +2553,27 @@ the value of FILEHANDLE. An error occurs if the file can not be
 closed.
 ***** FILEHANDLE could not be closed"
   ;; A null filehandle represents standard IO; ignore it.
-  (when filehandle
-    (prog1 filehandle
-      (case (car filehandle)
-        (sl::file
-         ;; Output file stream ('file output-stream):
-         (cl:close (cadr filehandle)))
-        #+SBCL
-        (sl::pipe
-         ;; Output pipe stream ('pipe output-stream . process):
-         (sb-ext:process-close (cddr filehandle)) ; closes output-stream
-         (sb-ext:process-kill (cddr filehandle) 9)) ; 9 = SIGKILL
-        #+CLISP
-        (sl::pipe
-         ;; Output pipe stream ('pipe output-stream):
-         (cl:close (cadr filehandle)))  ; closes output-stream
-        (t
-         ;; Input filehandle -- close echo stream then input stream:
-         (cl:close (cdr filehandle))
-         (cl:close (car filehandle)))))))
+  (prog1 filehandle
+    (typecase filehandle
+      (output-filehandle
+       (case (output-filehandle-type filehandle)
+         (sl::file
+          (cl:close (output-filehandle-output-stream filehandle)))
+         #+SBCL
+         (sl::pipe
+          (sb-ext:process-close
+           (output-filehandle-process filehandle)) ; closes output-stream
+          (sb-ext:process-kill
+           (output-filehandle-process filehandle) 9)) ; 9 = SIGKILL
+         #+CLISP
+         (sl::pipe
+          (cl:close
+           (output-filehandle-output-stream filehandle))) ; closes output-stream
+         ))
+      (input-filehandle
+       ;; Close echo stream then input stream:
+       (cl:close (input-filehandle-echo-stream filehandle))
+       (cl:close (input-filehandle-input-stream filehandle))))))
 
 (declaim (ftype (cl:function () null) sl::eject))
 
@@ -2506,7 +2581,8 @@ closed.
   "EJECT():NIL eval, spread
 Skip to the top of the next output page. Automatic EJECTs are
 executed by the print functions when the length set by the PAGE-
-LENGTH function is exceeded."
+LENGTH function is exceeded.  Not used by REDUCE.
+*** Currently, this is a dummy function that does nothing. ***"
   nil)
 
 (defvar %linelength% 80
@@ -2535,7 +2611,8 @@ selected output file or LEN is negative or zero.
 (defun sl::lposn ()
   "LPOSN():integer eval, spread
 Returns the number of lines printed on the current page. At the top
-of a page, 0 is returned."
+of a page, 0 is returned.  Not used by REDUCE.
+*** Currently, this is a dummy function that always returns 0. ***"
   0)
 
 (declaim (ftype (cl:function (simple-string &optional boolean) pathname)
@@ -2601,13 +2678,15 @@ OUTPUT or the file can't be opened.
   (case how
     (sl::input
      (let ((fh (cl:open (%tidy-pathname file) :direction :input)))
-       ;; An input filehandle is a pair of the form
-       ;; (input-stream . echo-stream):
-       (cons fh (make-echo-stream fh *standard-output*))))
+       (make-input-filehandle
+        :input-stream fh
+        :echo-stream (make-echo-stream fh *standard-output*))))
     (sl::output
-     (list 'sl::file
-           (cl:open (%tidy-pathname file) :direction :output
-                    :if-exists :supersede :if-does-not-exist :create)))
+     (make-output-filehandle
+      :type 'sl::file
+      :output-stream
+      (cl:open (%tidy-pathname file) :direction :output
+               :if-exists :supersede :if-does-not-exist :create)))
     (t (%error "~a is not option for OPEN" how))))
 
 (declaim (inline sl::pagelength)
@@ -2620,8 +2699,10 @@ Sets the vertical length (in lines) of an output page. Automatic page
 EJECTs are executed by the print functions when this length is
 reached. The initial vertical length is implementation specific. The
 previous page length is returned. If LEN is 0, no automatic page
-ejects will occur."
-  nil)
+ejects will occur.  Not used by REDUCE.
+*** Currently, this is a dummy function that does nothing. ***
+Effectively, LEN is fixed at 0."
+  0)
 
 (defconstant %tab-width% 8
   "Outputting a Tab character increments `%posn%' to the next integer
@@ -2629,11 +2710,15 @@ multiple of `%tab-width%'.")
 
 (defvar %posn% 0
   "Number of characters in the current line output by Standard LISP.
-Except that Tab increments `%posn%' the next integer multiple of
+Except that Tab increments `%posn%' to the next integer multiple of
 `%tab-width%', and Newline resets `%posn%' to 0.
 Set by the functions `%prin-string', `terpri' and `readch'.
 Accessed (read-only) via the function `posn'.
-It's value should be between 0 and `%linelength%' inclusive.")
+It's value should be between 0 and `%linelength%' inclusive.
+There must be effectively a distinct instance of `%posn%' for each
+output stream but they are only ever used serially, so its value is
+set from and saved to the appropriate output-filehandle structure by
+WRS.")
 
 (declaim (inline sl::posn)
          (ftype (cl:function () fixnum) sl::posn))
@@ -2907,30 +2992,9 @@ Cons cell elements are printed using PRINFN."
        (%prin-cdr (cdr u) prinfn)))
   nil)
 
-(declaim (ftype (cl:function () filehandle) %default-read-stream))
-
-(defun %default-read-stream ()
-  "The default read stream using the current value of *standard-input*."
-  (cons *standard-input* *standard-input*))
-
-(defparameter %default-read-stream% (%default-read-stream)
-  "The default read stream using the initial value of *standard-input*.
-This must be re-set when Standard Lisp is started to work in a saved
-CLISP memory image.")
-
-(defvar %read-stream% %default-read-stream%
-  "The current input filehandle: a cons pair of the form
-\(input-stream . echo-stream).
-This must be re-set when Standard Lisp is started to work in a saved
-CLISP memory image.")
-
-(declaim (ftype (cl:function () stream) %read-stream))
-
-(defun %read-stream ()
-  "Return the appropriate input stream depending on the value of *echo."
-  (or (and *echo (cdr %read-stream%)) (car %read-stream%)))
-
-(declaim (ftype (cl:function (filehandle) filehandle) sl::rds))
+(declaim (ftype (cl:function (input-filehandle-or-null)
+                             input-filehandle-or-null)
+                sl::rds))
 
 (defun sl::rds (filehandle)
   "RDS(FILEHANDLE:any):any eval, spread
@@ -2943,10 +3007,11 @@ input device is reselected. When end of file occurs on the
 standard input device the Standard LISP reader terminates. RDS
 returns the internal name of the previously selected input file.
 ***** FILEHANDLE could not be selected for input"
-  (prog1
-      %read-stream%
+  (prog1 %read-stream%
     (setq %read-stream%
-          (if (and filehandle (open-stream-p (car filehandle)))
+          (if (and filehandle
+                   (open-stream-p
+                    (input-filehandle-input-stream filehandle)))
               filehandle
               %default-read-stream%))))
 
@@ -3036,7 +3101,7 @@ Comments delimited by % and end-of-line are not transparent to READCH."
         $eof$                           ; not a char!
         (progn
           (when *echo                   ; track output position
-            ;; Revise as for %prin-string?
+            ;; Revise as for %prin-string?  BUT IS THIS REALLY NECESSARY?
             (setq %posn% (if (char= c #\Newline) 0 (1+ %posn%))))
           (if *raise
               ;; down-case (because REDUCE is now LC, not UC!)
@@ -3044,25 +3109,9 @@ Comments delimited by % and end-of-line are not transparent to READCH."
               ;; preserve case
               (%intern-char-invert-case c))))))
 
-(declaim (inline %default-write-stream)
-         (ftype (cl:function () filehandle) %default-write-stream))
-
-(defun %default-write-stream ()
-  "The default write stream using the current value of *standard-output*."
-  (list 'sl::file *standard-output*))
-
-(defparameter %default-write-stream% (%default-write-stream)
-  "The default write stream using the initial value of *standard-output*.
-This must be re-set when Standard Lisp is started to work in a saved
-CLISP memory image.")
-
-(defvar %write-stream% %default-write-stream%
-  "The current output filehandle: a dotted-list of the form
-\('file . output-stream) or ('pipe output-stream . process).
-This must be re-set when Standard Lisp is started to work in a saved
-CLISP memory image.")
-
-(declaim (ftype (cl:function (filehandle) filehandle) sl::wrs))
+(declaim (ftype (cl:function (output-filehandle-or-null)
+                             output-filehandle-or-null)
+                sl::wrs))
 
 (defun sl::wrs (filehandle)
   "WRS(FILEHANDLE:any):any eval, spread
@@ -3073,33 +3122,27 @@ opened for output. If FILEHANDLE is NIL the standard output
 device is selected. WRS returns the internal name of the previously
 selected output file.
 ***** FILEHANDLE could not be selected for output"
-  (prog1
-      %write-stream%
-    (setq *standard-output* (cadr %default-write-stream%)
-          %write-stream% %default-write-stream%)
-    (when filehandle
-      (ecase (car filehandle)
-        (sl::file
-         ;; Output file stream ('file output-stream):
-         (when (open-stream-p (cadr filehandle))
-           (setq *standard-output* (cadr filehandle)
-                 %write-stream% filehandle)))
-        (sl::pipe
-         ;; Output pipe stream ('pipe output-stream . process):
-         (when (open-stream-p (cadr filehandle))
-           (setq *standard-output* (cadr filehandle)
-                 %write-stream% filehandle)))))))
+  (prog1 %write-stream%
+    (setf (output-filehandle-posn %write-stream%) %posn%)
+    ;; Same code for both file and pipe:
+    (unless (and filehandle
+                 (open-stream-p
+                  (output-filehandle-output-stream filehandle)))
+      (setq filehandle %default-write-stream%))
+    (setq *standard-output* (output-filehandle-output-stream filehandle)
+          %posn% (output-filehandle-posn filehandle)
+          %write-stream% filehandle)))
 
-(declaim (ftype (cl:function (simple-string symbol) filehandle) sl::pipe-open))
+(declaim (ftype (cl:function (simple-string symbol)
+                             output-filehandle)
+                sl::pipe-open))
 
 (defun sl::pipe-open (command how)
-  "Run COMMAND asynchronously with input via the pipe returned as a
-stream by this function."
+  "Run COMMAND asynchronously with input via the pipe returned as an
+output-filehandle structure by this function."
   (case how
     (sl::output
      #+SBCL
-     ;; An output filehandle is a dotted-list of the form ('file .
-     ;; output-stream) or ('pipe output-stream . process):
      (let ((p
             #+win32
 	     (sb-ext:run-program "cmd" (list "/c" command)
@@ -3108,22 +3151,25 @@ stream by this function."
 	     #+unix
 	     (sb-ext:run-program "sh" (list "-c" command)
 				 :wait nil :search t :input :stream)))
-       (cons 'sl::pipe (cons (sb-ext:process-input p) p)))
+       (make-output-filehandle
+        :type 'sl::pipe
+        :output-stream (sb-ext:process-input p)
+        :process p))
      #+CLISP
-     ;; An output filehandle is a dotted-list of the form ('file .
-     ;; output-stream) or ('pipe output-stream . nil):
-     ;; (list 'pipe (ext:run-shell-command command :input :stream :wait nil)))
-     (list 'sl::pipe (ext:make-pipe-output-stream command)))
+     (make-output-filehandle
+      :type 'sl::pipe
+      :output-stream
+      ;; (ext:run-shell-command command :input :stream :wait nil)
+      (ext:make-pipe-output-stream command)))
     (t (%error "~a is not (currently) an option for PIPE-OPEN" how))))
 
 (declaim (inline sl::channelflush)
-         (ftype (cl:function (filehandle) null) sl::channelflush))
+         (ftype (cl:function (output-filehandle) null) sl::channelflush))
 
 (defun sl::channelflush (filehandle)    ; PSL
   "Flush FILEHANDLE if it is a pipe stream."
-  ;; filehandle = ('pipe output-stream . process)
-  (when (eq (car filehandle) 'sl::pipe)
-    (finish-output (cadr filehandle)))
+  (when (eq (output-filehandle-type filehandle) 'sl::pipe)
+    (finish-output (output-filehandle-output-stream filehandle)))
   nil)
 
 (declaim (inline sl::flush)
@@ -3131,10 +3177,11 @@ stream by this function."
 
 (defun sl::flush ()                     ; CSL
   "Flush the current output stream."
-  (finish-output (cadr %write-stream%))
+  (finish-output (output-filehandle-output-stream %write-stream%))
   nil)
 
 
+
 ;;; PSL/CSL functions and some other required functions
 ;;; ===================================================
 
@@ -3832,6 +3879,7 @@ rather like errorset."
 (flag '(boundp) 'sl::lose)
 
 
+
 ;;; Hash Tables
 ;;; ===========
 
@@ -3920,6 +3968,7 @@ already exists, it is removed before the new entry is added."
 ;; Return the number of entries in the hash-table HASH.
 
 
+
 ;;; Operating System Interface
 ;;; ==========================
 
@@ -3983,7 +4032,7 @@ COMMAND to the interpreter and return the process exit code."
 #+SBCL
 (defun sl::system-to-string (command)   ; experimental - not tested!
   (with-output-to-string (*standard-output*)
-    (system command)))
+    (sl::system command)))
 
 #+CLISP
 (defun sl::system-to-string (command) ; experimental - doesn't seem to work
@@ -4093,10 +4142,21 @@ in file name."
   )
 
 
+
 ;;; Compile and load
 ;;; ================
 
-(defparameter %fasl-directory-pathname% ; MUST be absolute
+(defparameter %fasl-dir-rel-namestring%
+  (concat "fasl."
+          #+(and SBCL (not DEBUG)) "sbcl"
+          #+(and SBCL DEBUG) "sbcl.debug"
+          #+CLISP "clisp"
+          #+ABCL "abcl"
+          #+CCL "ccl"
+          #+ECLP "eclp" #+ECLN "ecln")
+  "Fasl directory relative to \"common-lisp\" as a string with no trailing /.")
+
+(defparameter %fasl-dir-abs-pathname%   ; MUST be absolute
   (let* ((dir (pathname-directory
                (or *load-truename* *default-pathname-defaults*)))
          ;; Should be a list ending with either "fasl.*" or "common-lisp".
@@ -4106,13 +4166,7 @@ in file name."
      (cond ((cl:equal (cl:subseq last-dir-comp 0 4) "fasl") ; compiled
             dir)
            ((cl:equal last-dir-comp "common-lisp") ; source
-            (cl:append dir (list
-                         #+SBCL "fasl.sbcl"
-                         #+CLISP "fasl.clisp"
-                         #+ABCL "fasl.abcl"
-                         #+CCL "fasl.ccl"
-                         #+ECLP "fasl.eclp" #+ECLN "fasl.ecln"
-                         )))
+            (cl:append dir (list %fasl-dir-rel-namestring%)))
            (t (%error "Cannot locate fasl directory")))))
   "Absolute pathname of fasl directory.")
 
@@ -4194,7 +4248,7 @@ Load a \".sl\" file using Standard Lisp read syntax.
         (%load-extensions file-pathname)
         ;; Relative filename -- look first in fasl directory and then
         ;; in current directory; if not found throw an error:
-        (or (%load-extensions (merge-pathnames file-pathname %fasl-directory-pathname%)
+        (or (%load-extensions (merge-pathnames file-pathname %fasl-dir-abs-pathname%)
                               :if-does-not-exist nil)
             (%load-extensions file-pathname)))))
 
@@ -4204,6 +4258,7 @@ Load a \".sl\" file using Standard Lisp read syntax.
   (dolist (m module-list) (load m)))
 
 
+
 ;;; Faslout/faslend interface
 ;;; =========================
 
@@ -4219,7 +4274,7 @@ Load a \".sl\" file using Standard Lisp read syntax.
   "Standard Lisp fasl filename extension beginning with \".\", used by \"remake.red\".")
 
 (defparameter sl::fasl-dir*
-  (namestring %fasl-directory-pathname%)
+  (namestring %fasl-dir-abs-pathname%)
   "Standard Lisp fasl directory name ending with \"/\", used by \"remake.red\".")
 
 (defconstant %faslout-header%
@@ -4350,6 +4405,7 @@ When all done, execute FASLEND;~2%" name))
 (flag '(sl::faslend) 'sl::ignore)       ; to stop it getting compiled!
 
 
+
 ;;; User interface
 ;;; ==============
 
@@ -4495,16 +4551,18 @@ When all done, execute FASLEND;~2%" name))
 (defun sl::save-reduce-image (name)
   "Save a REDUCE memory image with main filename component NAME."
   #+SBCL
-  (sb-ext:save-lisp-and-die (concat "fasl.sbcl/" name ".img")
-                            :toplevel #'%reduce-init-function)
+  (sb-ext:save-lisp-and-die
+   (concat %fasl-dir-rel-namestring% "/" name ".img")
+   :toplevel #'%reduce-init-function)
   #+CLISP
   (ext:saveinitmem
-   (concat "fasl.clisp/" name ".mem")
+   (concat %fasl-dir-rel-namestring% "/" name ".mem")
    :init-function #'%reduce-init-function :quiet t :norc t
    :documentation "REDUCE Computer Algebra System")
   #+CCL
-  (ccl:save-application (concat "fasl.ccl/" name ".image")
-                        :toplevel-function #'%reduce-init-function)
+  (ccl:save-application
+   (concat %fasl-dir-rel-namestring% "/" name ".image")
+   :toplevel-function #'%reduce-init-function)
   #+ECL (%reduce-init-function)
   #+ABCL (asdf-jar:package name :verbose t))
 

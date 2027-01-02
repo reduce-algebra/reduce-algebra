@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Author: Francis J. Wright <https://sourceforge.net/u/fjwright>
-# Time-stamp: <2026-10-06 17:20:31 franc>
+# Time-stamp: <2026-12-28 18:09:27 franc>
 
 # Build REDUCE on supported implementations of Common Lisp (CL) that
 # can save a memory image, namely SBCL, CLISP and CCL.
@@ -41,8 +41,8 @@ function help {
     echo 'Option -c ensures a clean build by deleting any previous build.'
     echo 'Option -f forces recompilation of all packages.'
     echo 'Option -d configures the build for debugging.'
-    echo 'Option -m use Common Lisp floating-point math functions.'
-    echo 'Option -n do NOT use Common Lisp floating-point math functions.'
+    echo 'Option -m use CL floating-point math lib; default for SBCL and CCl.'
+    echo 'Option -n do NOT use CL floating-point math lib; default for CLISP.'
     echo 'Option -b builds only the bootstrap REDUCE image.'
     echo 'Option -o builds only the core REDUCE packages.'
     echo 'Option -i builds only the core packages and REDUCE image.'
@@ -132,9 +132,14 @@ for lisp in $lisps; do
             echo 'Building REDUCE on Steel Bank Common Lisp'
             echo $'=========================================\n'
             runlisp='sbcl --no-userinit --disable-debugger'
-            runlispfile='sbcl --no-userinit --disable-debugger --load'
-            runbootstrap='sbcl --core fasl.sbcl/bootstrap.img --noinform --no-userinit --disable-debugger'
-            runreduce='sbcl --core fasl.sbcl/reduce.img --noinform --no-userinit --disable-debugger --no-rcfile'
+            if [ "$debug" ]
+            then
+                fasl='fasl.sbcl.debug'
+            else
+                fasl='fasl.sbcl'
+            fi
+            runbootstrap="sbcl --core $fasl/bootstrap.img --noinform --no-userinit --disable-debugger"
+            runreduce="sbcl --core $fasl/reduce.img --noinform --no-userinit --disable-debugger --no-rcfile"
             saveext='img'
             faslext='fasl'
             ;;
@@ -143,9 +148,9 @@ for lisp in $lisps; do
             echo 'Building REDUCE on CLISP'
             echo $'========================\n'
             runlisp='clisp -ansi -norc -E utf-8'
-            runlispfile="$runlisp"
-            runbootstrap="$runlisp -q -M fasl.clisp/bootstrap.mem"
-            runreduce="$runlisp -q -M fasl.clisp/reduce.mem -- --no-rcfile"
+            fasl='fasl.clisp'
+            runbootstrap="$runlisp -q -M $fasl/bootstrap.mem"
+            runreduce="$runlisp -q -M $fasl/reduce.mem -- --no-rcfile"
             saveext='mem'
             faslext='fas'
             ;;
@@ -155,9 +160,9 @@ for lisp in $lisps; do
             echo $'======================================\n'
             if [ "$(type -ft ccl64)" ]; then CCL='ccl64'; else CCL='ccl'; fi
             runlisp="$CCL -n"
-            runlispfile="$CCL -n -l"
-	    runbootstrap="$CCL -n -I fasl.ccl/bootstrap.image"
-            runreduce="$CCL -n -I fasl.ccl/reduce.image -- --no-rcfile"
+            fasl='fasl.ccl'
+	    runbootstrap="$CCL -n -I $fasl/bootstrap.image"
+            runreduce="$CCL -n -I $fasl/reduce.image -- --no-rcfile"
             saveext='image'
             case $(uname -s) in     # see CCL64 shell script in Clozure distribution
                 Darwin)             # macOS
@@ -177,17 +182,17 @@ for lisp in $lisps; do
     if [ -n "$clean" ]
     then
         echo '+++++ Clean build'
-        rm -rf fasl.$lisp log.$lisp
+        rm -rf $fasl log.$lisp
     fi
 
     mkdir -p log.$lisp       # -p avoids complaint if directory exists
-    mkdir -p fasl.$lisp
+    mkdir -p $fasl
 
     #################################
     # Compile sl-on-cl if necessary #
     #################################
 
-    if [ "sl-on-cl.lisp" -nt "fasl.$lisp/sl-on-cl.$faslext" ]
+    if [ "sl-on-cl.lisp" -nt "$fasl/sl-on-cl.$faslext" ]
     then
         echo $'\n+++++ Compiling sl-on-cl'
         time eval $runlisp << EOF &> log.$lisp/sl-on-cl.blg &&
@@ -196,7 +201,7 @@ $debug $lispmath $nolispmath
     #+CCL (quit 1)
     #-CCL (exit #+SBCL :code 1))
 EOF
-        mv sl-on-cl.$faslext fasl.$lisp &&
+        mv sl-on-cl.$faslext $fasl &&
             if [ $lisp = 'clisp' ]; then rm sl-on-cl.lib; fi
     fi || { echo '***** Compilation failed'; exit 1; }
 
@@ -209,11 +214,14 @@ EOF
             grep -viw errorset      # except matching lines
     }
 
-    if [ ! -e fasl.$lisp/bootstrap.$saveext ]
+    if [ ! -e $fasl/bootstrap.$saveext ]
     then
         echo $'\n+++++ Building bootstrap REDUCE...'
-        time $runlispfile bootstrap &> log.$lisp/bootstrap.blg
-        if [ ! -e fasl.$lisp/bootstrap.$saveext ]
+        time $runlisp << EOF &> log.$lisp/bootstrap.blg
+(load "$fasl/sl-on-cl")
+(load "bootstrap")
+EOF
+        if [ ! -e $fasl/bootstrap.$saveext ]
         then
             echo $'\n***** Building bootstrap REDUCE failed'; exit 1
         else
@@ -262,12 +270,12 @@ begin
             << if not (car x eq 'revision) then
                core := car x . core >>
          else noncore := car x . noncore >>;
-   i := open("fasl.$lisp/core-packages.dat", 'output);
+   i := open("$fasl/core-packages.dat", 'output);
    s := wrs i;
    for each x in reverse core do print x;
    wrs s;
    close i;
-   i := open("fasl.$lisp/noncore-packages.dat", 'output);
+   i := open("$fasl/noncore-packages.dat", 'output);
    s := wrs i;
    for each x in reverse noncore do print x;
    wrs s;
@@ -277,7 +285,7 @@ end;
 bye;
 EOF
 
-    if [ ! -e fasl.$lisp/core-packages.dat -o ! -e fasl.$lisp/noncore-packages.dat ]
+    if [ ! -e $fasl/core-packages.dat -o ! -e $fasl/noncore-packages.dat ]
     then
         echo 'failed'; exit 1
     else
@@ -290,7 +298,7 @@ EOF
     # Compile the "core" packages, each in a separate invocation of
     # bootstrap REDUCE to avoid adverse interactions:
 
-    time for p in $(< fasl.$lisp/core-packages.dat)
+    time for p in $(< $fasl/core-packages.dat)
     do
         echo "+++++ Remaking core package $p"
         eval $runbootstrap << EOF &> log.$lisp/$p.blg
@@ -327,16 +335,16 @@ EOF
     # Compile trace if necessary #
     ##############################
 
-    if [ "trace.lisp" -nt "fasl.$lisp/trace.$faslext" ]
+    if [ "trace.lisp" -nt "$fasl/trace.$faslext" ]
     then
         echo $'\n+++++ Compiling trace'
         time eval $runlisp << EOF &> log.$lisp/trace.blg &&
-(load "fasl.$lisp/sl-on-cl")
+(load "$fasl/sl-on-cl")
 (or (compile-file "trace.lisp")
     #+CCL (quit 1)
     #-CCL (exit #+SBCL :code 1))
 EOF
-        mv trace.$faslext fasl.$lisp &&
+        mv trace.$faslext $fasl &&
             if [ $lisp = 'clisp' ]; then rm trace.lib; fi
     fi || { echo '***** Compiling trace failed'; exit 1; }
 
@@ -346,7 +354,7 @@ EOF
 
     echo $'\n+++++ Building the REDUCE image file...'
 
-    rm -f fasl.$lisp/reduce.$saveext
+    rm -f $fasl/reduce.$saveext
 
     lispversion="`$lisp --version | sed '1s/^\([^0-9.]\+[0-9.]\+\).*/\1/;q'`"
 
@@ -355,8 +363,8 @@ EOF
     # compile the non-core modules.
 
     time eval $runlisp << EOF &> log.$lisp/reduce.blg
-(load "fasl.$lisp/sl-on-cl")
-(load "fasl.$lisp/trace") ; temporary -- until I can arrange autoloading!
+(load "$fasl/sl-on-cl")
+(load "$fasl/trace") ; temporary -- until I can arrange autoloading!
 (standard-lisp)
 
 (cl:defparameter !*init!-stats!* (list (time) (gtheap)))
@@ -420,7 +428,7 @@ EOF
 
 EOF
 
-    if [ ! -e fasl.$lisp/reduce.$saveext ]
+    if [ ! -e $fasl/reduce.$saveext ]
     then
         echo $'\n***** Building the REDUCE image failed'; exit 1
     else
@@ -436,7 +444,7 @@ EOF
     # Finally, compile the "noncore" packages using reduce.img rather than
     # bootstrap.img.
 
-    time for p in $(< fasl.$lisp/noncore-packages.dat)
+    time for p in $(< $fasl/noncore-packages.dat)
     do
         echo "+++++ Remaking noncore package $p"
         eval $runreduce << EOF &> log.$lisp/$p.blg
